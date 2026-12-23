@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Every edge sits on an 8-unit grid, so it lands on a whole pixel at 16x16.
+       16.png is hinted: its diagonal leg is swapped for the stepped M72 88H88V96H96V112H80V96H72Z. -->
+  <rect width="128" height="128" rx="24" fill="#0D0D10"/>
+  <path fill="#ECECE8" d="M32 16H80A16 16 0 0 1 96 32V40H80V32H48V40H32Z"/>
+  <path fill="#ECECE8" d="M32 88H48V112H32ZM72 88H88L96 112H80Z"/>
+  <rect x="8" y="48" width="112" height="32" fill="#E11D48"/>
+</svg>

@@ -1,0 +1,556 @@
+/* Redact Mono Everywhere: popup */
+
+@font-face {
+  font-family: "Redact Mono";
+  src: url("fonts/RedactMono-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+}
+
+@font-palette-values --redact-ink {
+  font-family: "Redact Mono";
+  base-palette: 0;
+}
+
+@font-palette-values --redact-chalk {
+  font-family: "Redact Mono";
+  base-palette: 1;
+}
+
+@font-palette-values --redact-classified {
+  font-family: "Redact Mono";
+  base-palette: 2;
+}
+
+@font-palette-values --redact-amber {
+  font-family: "Redact Mono";
+  base-palette: 3;
+}
+
+:root {
+  color-scheme: dark;
+  --bg: #0a0a0c;
+  --panel: #111114;
+  --line: #222228;
+  --line-strong: #3a3a43;
+  --fg: #ececf0;
+  --muted: #9494a1;
+  --idle: #52525b;
+  --crimson: #e11d48;
+  --ink: #0d0d0d;
+  --chalk: #ecece8;
+  --paper: #f4f4f0;
+  --gutter: 12px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--bg);
+}
+
+/* UI labels borrow the bundled font's plain glyphs. "calt" must stay off here,
+   or an IP address or token-like hostname would be redacted in the popup. */
+body {
+  width: 320px;
+  color: var(--fg);
+  font-family: "Redact Mono", ui-monospace, Consolas, monospace;
+  font-size: 12px;
+  line-height: 16px;
+  font-feature-settings: "calt" 0;
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+button {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-feature-settings: inherit;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+
+/* Header */
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px var(--gutter);
+  border-bottom: 1px solid var(--line);
+}
+
+.mark {
+  display: block;
+  flex: none;
+}
+
+.ident {
+  flex: 1;
+  min-width: 0;
+}
+
+.ident h1 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 16px;
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 14px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.is-armed .status {
+  color: var(--fg);
+}
+
+#status-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--idle);
+}
+
+#status-dot.is-active {
+  background: var(--crimson);
+  box-shadow: 0 0 0 2px rgb(225 29 72 / 0.25), 0 0 8px rgb(225 29 72 / 0.8);
+}
+
+#hotkey-badge {
+  flex: none;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 3px;
+  border-radius: 5px;
+  background: #19191e;
+  font-size: 10.5px;
+  line-height: 20px;
+}
+
+#hotkey-badge:hover {
+  background: #222228;
+}
+
+#hotkey-badge:active {
+  border-bottom-width: 1px;
+  transform: translateY(1px);
+}
+
+/* Switch rows */
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 var(--gutter);
+  cursor: pointer;
+}
+
+.row-master {
+  height: 44px;
+  font-size: 13px;
+}
+
+.row-site {
+  height: 36px;
+  border-top: 1px solid var(--line);
+}
+
+.row-feature {
+  height: 44px;
+}
+
+.row-feature + .row-feature {
+  border-top: 1px solid var(--line);
+}
+
+.row-label,
+.row-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.row-text > span {
+  display: block;
+}
+
+.row-key {
+  flex: none;
+  color: var(--muted);
+}
+
+.row-hint {
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 14px;
+}
+
+#site-hostname {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#site-row.is-disabled {
+  cursor: not-allowed;
+}
+
+#site-row.is-disabled #site-hostname {
+  color: var(--muted);
+}
+
+#site-row.is-disabled .switch {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Crimson is reserved for the master switch; every other switch turns chalk. */
+
+.switch {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 18px;
+  margin: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: #19191e;
+  cursor: pointer;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out;
+}
+
+.switch::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--muted);
+  transition: transform 120ms ease-out, background-color 120ms ease-out;
+}
+
+.switch:checked {
+  border-color: var(--chalk);
+  background: var(--chalk);
+}
+
+.switch:checked::before {
+  background: var(--ink);
+  transform: translateX(14px);
+}
+
+.switch-master {
+  width: 44px;
+  height: 24px;
+  border-radius: 5px;
+}
+
+.switch-master::before {
+  width: 18px;
+  height: 18px;
+  border-radius: 3px;
+}
+
+.switch-master:checked {
+  border-color: var(--crimson);
+  background: var(--crimson);
+}
+
+.switch-master:checked::before {
+  background: #fff;
+  transform: translateX(20px);
+}
+
+/* Live preview */
+
+.specimen {
+  position: relative;
+}
+
+#preview-box {
+  overflow: hidden;
+  padding: 13px var(--gutter);
+  border-block: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--fg);
+  font-family: "Redact Mono", monospace;
+  font-size: 11.5px;
+  line-height: 20px;
+  letter-spacing: normal; /* non-zero tracking disables contextual alternates */
+  white-space: nowrap;
+  font-variant-ligatures: contextual;
+  font-feature-settings: "calt" 1;
+  font-palette: --redact-chalk;
+}
+
+#preview-box[data-full="1"]:not([data-preview-off]) {
+  font-feature-settings: "calt" 1, "ss01" 1;
+}
+
+#preview-box[data-hatch="1"]:not([data-preview-off]) {
+  font-feature-settings: "calt" 1, "ss02" 1;
+}
+
+#preview-box[data-full="1"][data-hatch="1"]:not([data-preview-off]) {
+  font-feature-settings: "calt" 1, "ss01" 1, "ss02" 1;
+}
+
+#preview-box[data-preview-off="1"] {
+  font-variant-ligatures: no-contextual;
+  font-feature-settings: "calt" 0;
+}
+
+#preview-box[data-palette="auto"],
+#preview-box[data-palette="chalk"] {
+  font-palette: --redact-chalk;
+}
+
+#preview-box[data-palette="ink"],
+#preview-box.is-light-surface {
+  background: var(--paper);
+  color: #18181b;
+  font-palette: --redact-ink;
+}
+
+#preview-box[data-palette="classified"] {
+  font-palette: --redact-classified;
+}
+
+/* The amber bar is near-black, so it needs a lighter surface to read as a bar. */
+#preview-box[data-palette="amber"] {
+  background: #2b2b32;
+  font-palette: --redact-amber;
+}
+
+.stamp {
+  position: absolute;
+  right: 14px;
+  bottom: 16px;
+  padding: 2px 5px 1px;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+  color: #f43f5e;
+  font-size: 9.5px;
+  line-height: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  transform: rotate(-7deg);
+  pointer-events: none;
+}
+
+#preview-box.is-light-surface ~ .stamp {
+  color: #be123c;
+}
+
+body:not(.is-armed) .stamp-on {
+  color: var(--muted);
+}
+
+body:not(.is-armed) #preview-box.is-light-surface ~ .stamp-on {
+  color: #5c5c66;
+}
+
+.stamp-off,
+#preview-box[data-preview-off] ~ .stamp-on {
+  display: none;
+}
+
+#preview-box[data-preview-off] ~ .stamp-off {
+  display: block;
+  color: var(--muted);
+}
+
+#preview-box.is-light-surface[data-preview-off] ~ .stamp-off {
+  color: #5c5c66;
+}
+
+/* Palette and scope */
+
+.controls {
+  display: grid;
+  gap: 10px;
+  padding: 12px var(--gutter);
+  border-bottom: 1px solid var(--line);
+}
+
+.palettes {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+
+.palettes button {
+  display: grid;
+  gap: 4px;
+  padding: 4px 4px 3px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 14px;
+}
+
+.palettes button:hover {
+  border-color: var(--line-strong);
+  color: var(--fg);
+}
+
+.palettes button.is-selected {
+  border-color: var(--chalk);
+  color: var(--fg);
+}
+
+/* Each swatch is a bar lying on the surface it was drawn for. */
+.swatch {
+  display: grid;
+  place-items: center;
+  height: 20px;
+  border-radius: 2px;
+  background: #1c1c21;
+}
+
+.swatch::before {
+  content: "";
+  width: 28px;
+  height: 8px;
+  background: var(--chalk);
+}
+
+button[data-palette="auto"] .swatch {
+  background: linear-gradient(90deg, var(--paper) 50%, #1c1c21 50%);
+}
+
+button[data-palette="auto"] .swatch::before {
+  background: linear-gradient(90deg, var(--ink) 50%, var(--chalk) 50%);
+}
+
+button[data-palette="ink"] .swatch {
+  background: var(--paper);
+}
+
+button[data-palette="ink"] .swatch::before {
+  background: var(--ink);
+}
+
+button[data-palette="classified"] .swatch::before {
+  background: #c81e1e;
+}
+
+button[data-palette="amber"] .swatch {
+  background: #2b2b32;
+}
+
+button[data-palette="amber"] .swatch::before {
+  height: 10px;
+  border-block: 2px solid #f59e0b;
+  background: #16161a;
+}
+
+.segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+}
+
+.segmented button {
+  height: 24px;
+  border-radius: 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.segmented button:hover {
+  color: var(--fg);
+}
+
+.segmented button.is-selected {
+  background: #2b2b32;
+  color: var(--fg);
+}
+
+/* Footer */
+
+.footer {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-top: 1px solid var(--line);
+}
+
+.footer > * {
+  height: 36px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 36px;
+  text-align: center;
+  text-decoration: none;
+}
+
+.footer > * + * {
+  border-left: 1px solid var(--line);
+}
+
+.footer > :hover {
+  background: var(--panel);
+  color: var(--fg);
+}
+
+.footer > :focus-visible {
+  outline-offset: -3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .switch,
+  .switch::before {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .switch::before,
+  .swatch,
+  .swatch::before,
+  #status-dot {
+    forced-color-adjust: none;
+  }
+
+  .is-selected {
+    outline: 2px solid Highlight;
+  }
+}

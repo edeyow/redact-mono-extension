@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Redact Mono Everywhere — Live Smoke Test</title>
+  <link rel="stylesheet" href="font.css" />
+  <style>
+    @font-face {
+      font-family: "Redact Mono";
+      src: url("fonts/RedactMono-Regular.woff2") format("woff2");
+      font-display: swap;
+      unicode-range: U+0-DFFF, U+F900-1F2FF;
+    }
+
+    :root {
+      color-scheme: dark;
+      --bg: #0b0b0e;
+      --panel: #131318;
+      --border: #25252e;
+      --fg: #ececf0;
+      --muted: #9393a3;
+      --accent: #e11d48;
+      --ok: #22c55e;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 32px 20px 64px;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.55;
+    }
+
+    .wrap {
+      max-width: 900px;
+      margin: 0 auto;
+    }
+
+    header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 18px;
+      margin-bottom: 24px;
+    }
+
+    .eyebrow {
+      display: inline-block;
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--accent);
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 26px;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px;
+    }
+
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 13px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    pre, code, input, textarea, .mono-box {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 13px;
+    }
+
+    pre {
+      margin: 0;
+      padding: 12px 14px;
+      background: #0a0a0d;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow-x: auto;
+      line-height: 1.7;
+    }
+
+    .field-row {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    input[type="text"], textarea {
+      width: 100%;
+      padding: 10px 12px;
+      background: #0a0a0d;
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+
+    .prose p {
+      margin: 0 0 10px;
+      font-size: 14px;
+    }
+
+    .prose p:last-child { margin-bottom: 0; }
+
+    .mono-box {
+      padding: 10px 12px;
+      background: #0a0a0d;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+
+    .icon-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 14px;
+    }
+
+    .fake-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      background: #1c1c24;
+      border: 1px solid var(--border);
+      font-family: "Font Awesome 6 Free", sans-serif;
+    }
+
+    .fake-icon::before {
+      content: "\e001";
+    }
+
+    .note {
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="eyebrow">Classified Smoke Test // Zero DOM Mutation</div>
+      <h1>Redact Mono Everywhere</h1>
+      <p class="subtitle">
+        Press <strong>Alt+Shift+R</strong> or open the extension popup to toggle Whole Page vs Code &amp; Inputs,
+        switch palettes (Auto / Ink / Chalk / Classified Red / Stealth Amber), and test <code>ss01</code> Total Blackout + <code>ss02</code> Hatch Tape.
+        All sample secrets below are 100% synthetic dummy values.
+      </p>
+    </header>
+
+    <div class="grid">
+      <section class="card">
+        <h2>1. .env &amp; API Keys (Code Block)</h2>
+        <pre>OPENAI_API_KEY=sk-proj-9xK2mPq8vL4nR7tW3yZ1aB5cD8eF
+STRIPE_SECRET=sk_test_demo9xK2mPq8vL4n
+GITHUB_TOKEN=ghp_7xK9mPq2vL4nR8tW3yZ1aB5cD8eF0gH2
+AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE
+DATABASE_URL=postgres://admin:s3cr3tP4ss@db.prod.internal:5432/app
+JWT_SAMPLE=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c</pre>
+      </section>
+
+      <section class="card">
+        <h2>2. Web3 Keys, Cards, SSN, Email &amp; IP</h2>
+        <pre>DEPLOYER_KEY=0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80
+BILLING_CARD=4532-1190-8821-4242
+AMEX_CARD=3782-822463-10005
+TAX_ID=123-45-6789
+ADMIN_EMAIL=founder@startup.io
+PROD_HOST=192.168.1.42</pre>
+      </section>
+
+      <section class="card prose">
+        <h2>3. Body Prose (Tests Whole Page vs Code Scope)</h2>
+        <p>
+          In <strong>Whole Page</strong> mode, secrets inside normal paragraphs like
+          founder@startup.io, 192.168.1.42, or sk-proj-9xK2mPq8vL4nR7tW3yZ1aB5c are redacted.
+        </p>
+        <p>
+          In <strong>Code &amp; Inputs</strong> mode, this paragraph keeps its normal sans-serif typography,
+          while code blocks, inputs, and computed-monospace boxes below stay redacted.
+        </p>
+        <div class="mono-box">Computed monospace div: whsec_8xK2mPq9vL4nR7tW3yZ1aB5c</div>
+      </section>
+
+      <section class="card">
+        <h2>4. Editable Inputs &amp; Textarea</h2>
+        <div class="field-row">
+          <input type="text" value="Authorization: Bearer tok_live_9xK2mPq8vL4nR7tW3yZ1" aria-label="Bearer header" />
+          <textarea rows="3" aria-label="Env textarea">DB_PASSWORD=supersecret_password_99
+PRIVATE_KEY=0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d
+SMTP_USER=ops@example.com</textarea>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>5. Open &amp; Closed Shadow DOM</h2>
+        <div id="open-shadow-host"></div>
+        <div id="closed-shadow-host" style="margin-top: 10px;"></div>
+        <p class="note">Verifies <code>shadow-main.js</code> + <code>adoptedStyleSheets</code> penetration.</p>
+      </section>
+
+      <section class="card">
+        <h2>6. Negative Controls &amp; Icon Guard</h2>
+        <pre>const mask = 0xdeadbeef;
+const ver = "v1.2.3";
+const oid = "1.2.3.4.5";
+const pkg = "@vercel/analytics";
+const app = "task-runner / flask-app";
+const cfg = { AUTH: false, TOKEN_EXPIRY: 3600 };</pre>
+        <div class="icon-row" style="margin-top: 12px;">
+          <span class="fake-icon" id="icon-check" title="Simulated PUA icon font"></span>
+          <span class="note" style="margin: 0;">Icon element carries PUA <code>\e001</code> &amp; <code>Font Awesome</code> — should be stamped <code>data-redact-icon="1"</code> and skipped.</span>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script src="test.js"></script>
+</body>
+</html>

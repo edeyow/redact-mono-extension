@@ -1,0 +1,126 @@
+/* Redact Mono Everywhere — Zero-DOM-Mutation OpenType Redaction Stylesheet */
+
+@font-face {
+  font-family: "Redact Mono";
+  src: url("chrome-extension://__MSG_@@extension_id__/fonts/RedactMono-Regular.woff2") format("woff2");
+  font-display: swap;
+  /* Exclude Private Use Area (U+E000-F8FF) so icon fonts keep their glyphs */
+  unicode-range: U+0-DFFF, U+F900-1F2FF;
+}
+
+/* Built-in CPAL v1 palettes from RedactMono-Regular.woff2 */
+@font-palette-values --redact-ink {
+  font-family: "Redact Mono";
+  base-palette: 0; /* CIA Ink (Light): #0D0D0D bar, #DC2626 ss02 hatch */
+}
+
+@font-palette-values --redact-chalk {
+  font-family: "Redact Mono";
+  base-palette: 1; /* Terminal Chalk (Dark): #ECECE8 bar, #E11D48 ss02 hatch */
+}
+
+@font-palette-values --redact-classified {
+  font-family: "Redact Mono";
+  base-palette: 2; /* Classified Red: #C81E1E tape, #991B1B rails, #7F1D1D hatch */
+}
+
+@font-palette-values --redact-amber {
+  font-family: "Redact Mono";
+  base-palette: 3; /* Stealth Amber: #16161A bar, #F59E0B hazard rails & hatch */
+}
+
+/* Dynamic palette & OpenType feature tokens driven by <html> data attributes */
+html {
+  --redact-mono-features: "calt" 1;
+  --redact-mono-palette: --redact-ink;
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-redact-palette]),
+  html[data-redact-palette="auto"] {
+    --redact-mono-palette: --redact-chalk;
+  }
+}
+
+html[data-redact-palette="ink"] {
+  --redact-mono-palette: --redact-ink;
+}
+
+html[data-redact-palette="chalk"] {
+  --redact-mono-palette: --redact-chalk;
+}
+
+html[data-redact-palette="classified"] {
+  --redact-mono-palette: --redact-classified;
+}
+
+html[data-redact-palette="amber"] {
+  --redact-mono-palette: --redact-amber;
+}
+
+html[data-redact-full="1"] {
+  --redact-mono-features: "calt" 1, "ss01" 1;
+}
+
+html[data-redact-hatch="1"] {
+  --redact-mono-features: "calt" 1, "ss02" 1;
+}
+
+html[data-redact-full="1"][data-redact-hatch="1"] {
+  --redact-mono-features: "calt" 1, "ss01" 1, "ss02" 1;
+}
+
+/* ============================================================================
+   SCOPE 1: WHOLE PAGE (default when data-redact-scope != "code")
+   Redacts secrets across body copy, dashboards, emails, code, inputs & logs
+   while preserving icon fonts, KaTeX/MathJax, SVG, and MathML.
+   ============================================================================ */
+html:not([data-redact-off]):not([data-redact-scope="code"])
+  *:not(#_):not(#_):not(#_):not([data-redact-icon]):not(.katex):not(.katex *):not(.MathJax):not(.MathJax *):not(mjx-container):not(mjx-container *):not(svg):not(svg *):not(math):not(math *):not(.fa):not(.fas):not(.far):not(.fab):not(.fal):not(.fad):not(.fa-solid):not(.fa-regular):not(.fa-brands):not(.material-icons):not(.material-icons-outlined):not(.material-icons-round):not(.material-icons-sharp):not(.material-symbols-outlined):not(.material-symbols-rounded):not(.material-symbols-sharp):not(.codicon):not(.glyphicon):not(.icomoon) {
+  font-family: "Redact Mono", monospace !important;
+  font-variant-ligatures: contextual !important;
+  font-feature-settings: var(--redact-mono-features, "calt" 1) !important;
+  font-palette: var(--redact-mono-palette, --redact-ink) !important;
+}
+
+/* ============================================================================
+   SCOPE 2: CODE, INPUTS & MONOSPACE ONLY (data-redact-scope="code")
+   Keeps standard site typography intact while redacting code blocks, editors,
+   terminals, inputs, textareas, and computed-monospace UI elements.
+   ============================================================================ */
+html:not([data-redact-off])[data-redact-scope="code"]
+  :is(
+    code,
+    code *,
+    pre,
+    pre *,
+    kbd,
+    samp,
+    tt,
+    var,
+    textarea,
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="button"]):not([type="submit"]):not([type="reset"]),
+    [contenteditable],
+    [contenteditable] *,
+    .monaco-editor,
+    .monaco-editor *,
+    .ace_editor,
+    .ace_editor *,
+    .xterm,
+    .xterm *,
+    .cm-editor,
+    .cm-editor *,
+    .CodeMirror,
+    .CodeMirror *,
+    .blob-code,
+    .blob-code *,
+    .react-code-text,
+    .react-code-text *,
+    [data-redact-mono],
+    [data-redact-mono] *
+  ):not(#_):not(#_):not(#_):not([data-redact-icon]):not(.codicon):not(.fa):not(.fas):not(.far):not(.fab):not(.material-icons):not(.material-symbols-outlined):not(svg):not(svg *) {
+  font-family: "Redact Mono", monospace !important;
+  font-variant-ligatures: contextual !important;
+  font-feature-settings: var(--redact-mono-features, "calt" 1) !important;
+  font-palette: var(--redact-mono-palette, --redact-ink) !important;
+}

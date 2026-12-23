@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Redact Mono Everywhere</title>
+  <link rel="stylesheet" href="popup.css" />
+  <script src="popup.js" defer></script>
+</head>
+<body class="is-armed">
+  <header class="header">
+    <img class="mark" src="icons/icon.svg" width="28" height="28" alt="" />
+    <div class="ident">
+      <h1>Redact Mono</h1>
+      <p class="status" role="status">
+        <span id="status-dot" class="is-active" aria-hidden="true"></span>
+        <span id="status-label">ARMED</span>
+      </p>
+    </div>
+    <button type="button" id="hotkey-badge" title="Change the keyboard shortcut">Alt+Shift+R</button>
+  </header>
+
+  <main>
+    <section class="arm" aria-label="Redaction switches">
+      <label class="row row-master">
+        <span class="row-label">Redact Everywhere</span>
+        <input type="checkbox" role="switch" class="switch switch-master" id="toggle-global" checked />
+      </label>
+      <label class="row row-site" id="site-row">
+        <span class="row-key">This site</span>
+        <span id="site-hostname">Browser page</span>
+        <input type="checkbox" role="switch" class="switch" id="toggle-site" />
+      </label>
+    </section>
+
+    <div class="specimen">
+      <div id="preview-box" data-palette="auto" role="img" aria-label="Live preview on a sample API key, wallet key and card number">
+        <div class="line">KEY=sk-proj-9xK2mPq8vL4nR7tW</div>
+        <div class="line">ETH=0xac0974bec39a17e36ba4</div>
+        <div class="line">CARD=4532-1190-8821-4242</div>
+      </div>
+      <span class="stamp stamp-on" aria-hidden="true">Classified</span>
+      <span class="stamp stamp-off" aria-hidden="true">Exposed</span>
+    </div>
+
+    <section class="controls" aria-label="Redaction style">
+      <div class="palettes" role="group" aria-label="Bar color">
+        <button type="button" data-palette="auto" class="is-selected" aria-pressed="true" title="Match the light or dark theme"><i class="swatch"></i>Auto</button>
+        <button type="button" data-palette="ink" aria-pressed="false" title="CIA Ink"><i class="swatch"></i>Ink</button>
+        <button type="button" data-palette="chalk" aria-pressed="false" title="Terminal Chalk"><i class="swatch"></i>Chalk</button>
+        <button type="button" data-palette="classified" aria-pressed="false" title="Classified Red"><i class="swatch"></i>Red</button>
+        <button type="button" data-palette="amber" aria-pressed="false" title="Stealth Amber"><i class="swatch"></i>Amber</button>
+      </div>
+
+      <div class="segmented" role="group" aria-label="Where to redact">
+        <button type="button" data-scope="all" class="is-selected" aria-pressed="true">Whole Page</button>
+        <button type="button" data-scope="code" aria-pressed="false">Code &amp; Inputs</button>
+      </div>
+    </section>
+
+    <section class="features" aria-label="Bar options">
+      <label class="row row-feature">
+        <span class="row-text">
+          <span class="row-label">Total Blackout</span>
+          <span class="row-hint">Hides prefixes and last 4 digits</span>
+        </span>
+        <input type="checkbox" role="switch" class="switch" id="toggle-full" />
+      </label>
+      <label class="row row-feature">
+        <span class="row-text">
+          <span class="row-label">Classified Tape</span>
+          <span class="row-hint">Adds a 45° security hatch</span>
+        </span>
+        <input type="checkbox" role="switch" class="switch" id="toggle-hatch" />
+      </label>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <button type="button" id="btn-test-page">Test Page</button>
+    <button type="button" id="btn-shortcuts">Shortcut</button>
+    <a href="https://github.com/edeyow/redact-mono-extension" target="_blank" rel="noopener">GitHub</a>
+  </footer>
+</body>
+</html>

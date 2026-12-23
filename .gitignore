@@ -1,0 +1,4 @@
+# Build & release artifacts
+*.zip
+.DS_Store
+Thumbs.db
