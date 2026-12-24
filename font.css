@@ -97,7 +97,7 @@ html[data-redact-palette="amber"] { --redact-palette: --redact-amber; }
     code, code *, pre, pre *, kbd, samp, tt, .font-mono, .font-mono *,
     .monaco-editor, .monaco-editor *, .cm-editor, .cm-editor *, .CodeMirror, .CodeMirror *,
     .ace_editor, .ace_editor *, .xterm, .xterm *, .blob-code, .blob-code *, .react-code-text, .react-code-text *,
-    [data-redact-mono], [data-redact-mono] *
+    [data-redact-mono]
   ) {
     &:not(
       [data-redact-icon], [data-redact-probe], [data-redact-probe] *, svg, svg *, math, math *,

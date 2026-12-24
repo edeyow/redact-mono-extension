@@ -6,7 +6,8 @@
   if (window[GUARD]) return;
   window[GUARD] = true;
 
-  const tell = (host) => host.dispatchEvent(new CustomEvent("redact-shadow", { bubbles: true, composed: true }));
+  const { dispatchEvent } = EventTarget.prototype; // a component may have one of its own
+  const tell = (host) => dispatchEvent.call(host, new CustomEvent("redact-shadow", { bubbles: true, composed: true }));
 
   const { attachShadow } = Element.prototype;
   Element.prototype.attachShadow = function (init) {
