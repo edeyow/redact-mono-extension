@@ -1,0 +1,11 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node leaks.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.1",
+    "pngjs": "^7.0.0"
+  }
+}

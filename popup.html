@@ -5,16 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Redact Mono Everywhere</title>
   <link rel="stylesheet" href="popup.css" />
+  <script src="defaults.js" defer></script>
   <script src="popup.js" defer></script>
 </head>
-<body class="is-armed">
+<body>
   <header class="header">
     <img class="mark" src="icons/icon.svg" width="28" height="28" alt="" />
     <div class="ident">
       <h1>Redact Mono</h1>
       <p class="status" role="status">
-        <span id="status-dot" class="is-active" aria-hidden="true"></span>
-        <span id="status-label">ARMED</span>
+        <span id="status-dot" aria-hidden="true"></span>
+        <span id="status-label">…</span>
       </p>
     </div>
     <button type="button" id="hotkey-badge" title="Change the keyboard shortcut">Alt+Shift+R</button>
@@ -55,6 +56,17 @@
       <div class="segmented" role="group" aria-label="Where to redact">
         <button type="button" data-scope="all" class="is-selected" aria-pressed="true">Whole Page</button>
         <button type="button" data-scope="code" aria-pressed="false">Code &amp; Inputs</button>
+      </div>
+
+      <div class="choice">
+        <span class="row-text" id="face-label">
+          <span class="row-label">Font for text</span>
+          <span class="row-hint">Code is always Mono</span>
+        </span>
+        <div class="segmented" role="group" aria-labelledby="face-label">
+          <button type="button" data-face="sans" class="is-selected" aria-pressed="true">Sans</button>
+          <button type="button" data-face="mono" aria-pressed="false">Mono</button>
+        </div>
       </div>
     </section>
 

@@ -10,7 +10,7 @@
       document.head.appendChild(s);
     };
     loadScript("shadow-main.js", () => {
-      loadScript("content.js", mountShadowWidgets);
+      loadScript("defaults.js", () => loadScript("content.js", mountShadowWidgets));
     });
   } else {
     mountShadowWidgets();

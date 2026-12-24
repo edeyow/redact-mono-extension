@@ -1,16 +1,11 @@
 // Redact Mono Everywhere — Popup Controller
 // Binds popup UI controls to chrome.storage.local and keeps the live Redact Mono preview synced.
 
-const DEFAULTS = {
-  enabled: true,
-  scope: "all",
-  palette: "auto",
-  fullBlackout: false,
-  hatchTape: false,
-  disabledSites: []
-};
+const DEFAULTS = globalThis.REDACT_DEFAULTS;
+const STORES = /^(chromewebstore\.google|microsoftedge\.microsoft)\.com$/;
 
 let state = { ...DEFAULTS };
+let answer = null; // what the tab's own content script says, or null if there is none
 let currentSiteKey = "";
 let currentSiteLabel = "";
 
@@ -28,6 +23,7 @@ const elBtnTestPage = document.getElementById("btn-test-page");
 const elBtnShortcuts = document.getElementById("btn-shortcuts");
 const scopeButtons = Array.from(document.querySelectorAll("button[data-scope]"));
 const paletteButtons = Array.from(document.querySelectorAll("button[data-palette]"));
+const faceButtons = Array.from(document.querySelectorAll("button[data-face]"));
 
 function parseSiteFromUrl(urlStr) {
   if (!urlStr) return { key: "", label: "Browser page" };
@@ -53,7 +49,7 @@ function render() {
   const disabledSites = Array.isArray(state.disabledSites) ? state.disabledSites : [];
   const siteSupported = currentSiteKey !== "";
   const sitePaused = siteSupported && disabledSites.includes(currentSiteKey);
-  const effectivelyActive = Boolean(state.enabled) && !sitePaused;
+  const effectivelyActive = Boolean(state.enabled) && !sitePaused && Boolean(answer?.hasText);
 
   // Global & status banner
   document.body.classList.toggle("is-armed", effectivelyActive);
@@ -65,8 +61,12 @@ function render() {
   if (elStatusLabel) {
     if (!state.enabled) {
       elStatusLabel.textContent = "STANDBY";
+    } else if (answer ? !answer.hasText : !siteSupported) {
+      elStatusLabel.textContent = "CAN'T COVER THIS PAGE";
     } else if (sitePaused) {
-      elStatusLabel.textContent = "PAUSED ON SITE";
+      elStatusLabel.textContent = "PAUSED ON THIS SITE";
+    } else if (!answer) {
+      elStatusLabel.textContent = "RELOAD TAB TO COVER IT";
     } else {
       elStatusLabel.textContent = "ARMED";
     }
@@ -102,6 +102,13 @@ function render() {
     btn.setAttribute("aria-pressed", selected ? "true" : "false");
   }
 
+  // Typeface buttons
+  for (const btn of faceButtons) {
+    const selected = btn.dataset.face === state.face;
+    btn.classList.toggle("is-selected", selected);
+    btn.setAttribute("aria-pressed", selected ? "true" : "false");
+  }
+
   // Feature toggles (ss01 / ss02)
   if (elToggleFull) {
     elToggleFull.checked = Boolean(state.fullBlackout);
@@ -119,6 +126,7 @@ function render() {
     }
 
     elPreviewBox.setAttribute("data-palette", state.palette || "auto");
+    elPreviewBox.setAttribute("data-face", state.face);
     elPreviewBox.classList.toggle("is-light-surface", state.palette === "ink");
 
     if (state.fullBlackout) {
@@ -155,10 +163,18 @@ async function init() {
 
   const activeTab = tabs && tabs[0];
   const parsed = parseSiteFromUrl(activeTab?.url);
-  currentSiteKey = parsed.key;
   currentSiteLabel = parsed.label;
 
+  // No answer means nothing on this tab is covered. Mostly because it was open before the install, and then a reload
+  // helps. But the browser never lets extensions into its store, and into local files only if you allow it.
+  answer = await chrome.tabs.sendMessage(activeTab?.id ?? -1, { type: "redact:ask" }, { frameId: 0 }).catch(() => null);
+  const shutOut = !answer && (parsed.key === "local-file" ? !(await chrome.extension.isAllowedFileSchemeAccess()) : STORES.test(parsed.key));
+  currentSiteKey = shutOut ? "" : parsed.key;
   render();
+
+  // Another extension may have taken Alt+Shift+R, or the user picked something else
+  const [shortcut] = (await chrome.commands.getAll()).filter((command) => command.name === "toggle-redact");
+  elHotkeyBadge.textContent = shortcut?.shortcut || "Set shortcut";
 
   // Keep popup synced if user hits Alt+Shift+R while popup is open
   chrome.storage.onChanged.addListener((changes, areaName) => {
@@ -206,6 +222,10 @@ async function init() {
         persist({ palette });
       }
     });
+  }
+
+  for (const btn of faceButtons) {
+    btn.addEventListener("click", () => persist({ face: btn.dataset.face }));
   }
 
   elToggleFull?.addEventListener("change", () => {

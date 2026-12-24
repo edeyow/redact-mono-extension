@@ -1,126 +1,132 @@
-/* Redact Mono Everywhere — Zero-DOM-Mutation OpenType Redaction Stylesheet */
+/* Redact Mono Everywhere: the whole job. No text on the page is read or changed.
+   content.js carries a copy of the rules at the bottom into shadow roots: keep them in step. */
 
+/* font-display: block, because swap would show the secrets in a fallback font until this one loads.
+   unicode-range leaves out U+E000-F8FF, where icon fonts keep their glyphs. */
 @font-face {
   font-family: "Redact Mono";
   src: url("chrome-extension://__MSG_@@extension_id__/fonts/RedactMono-Regular.woff2") format("woff2");
-  font-display: swap;
-  /* Exclude Private Use Area (U+E000-F8FF) so icon fonts keep their glyphs */
+  font-display: block;
   unicode-range: U+0-DFFF, U+F900-1F2FF;
 }
 
-/* Built-in CPAL v1 palettes from RedactMono-Regular.woff2 */
-@font-palette-values --redact-ink {
-  font-family: "Redact Mono";
-  base-palette: 0; /* CIA Ink (Light): #0D0D0D bar, #DC2626 ss02 hatch */
+@font-face {
+  font-family: "Redact Sans";
+  src: url("chrome-extension://__MSG_@@extension_id__/fonts/RedactSans-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: block;
+  unicode-range: U+0-DFFF, U+F900-1F2FF;
 }
 
-@font-palette-values --redact-chalk {
-  font-family: "Redact Mono";
-  base-palette: 1; /* Terminal Chalk (Dark): #ECECE8 bar, #E11D48 ss02 hatch */
+@font-face {
+  font-family: "Redact Sans";
+  src: url("chrome-extension://__MSG_@@extension_id__/fonts/RedactSans-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: block;
+  unicode-range: U+0-DFFF, U+F900-1F2FF;
 }
 
-@font-palette-values --redact-classified {
-  font-family: "Redact Mono";
-  base-palette: 2; /* Classified Red: #C81E1E tape, #991B1B rails, #7F1D1D hatch */
-}
+/* The fonts carry four palettes: 0 ink, 1 chalk, 2 classified red, 3 stealth amber */
+@font-palette-values --redact-ink { font-family: "Redact Mono"; base-palette: 0; }
+@font-palette-values --redact-ink { font-family: "Redact Sans"; base-palette: 0; }
+@font-palette-values --redact-chalk { font-family: "Redact Mono"; base-palette: 1; }
+@font-palette-values --redact-chalk { font-family: "Redact Sans"; base-palette: 1; }
+@font-palette-values --redact-classified { font-family: "Redact Mono"; base-palette: 2; }
+@font-palette-values --redact-classified { font-family: "Redact Sans"; base-palette: 2; }
+@font-palette-values --redact-amber { font-family: "Redact Mono"; base-palette: 3; }
+@font-palette-values --redact-amber { font-family: "Redact Sans"; base-palette: 3; }
 
-@font-palette-values --redact-amber {
-  font-family: "Redact Mono";
-  base-palette: 3; /* Stealth Amber: #16161A bar, #F59E0B hazard rails & hatch */
-}
-
-/* Dynamic palette & OpenType feature tokens driven by <html> data attributes */
+/* Settings, set on <html> by content.js. Custom properties inherit into shadow roots. */
 html {
-  --redact-mono-features: "calt" 1;
-  --redact-mono-palette: --redact-ink;
+  --redact-face: "Redact Sans", system-ui, sans-serif;
+  --redact-features: "calt" 1;
+  --redact-palette: --redact-ink;
 }
 
+html[data-redact-face="mono"] { --redact-face: "Redact Mono", monospace; }
+
+html[data-redact-full] { --redact-features: "calt" 1, "ss01" 1; }
+html[data-redact-hatch] { --redact-features: "calt" 1, "ss02" 1; }
+html[data-redact-full][data-redact-hatch] { --redact-features: "calt" 1, "ss01" 1, "ss02" 1; }
+
+/* "Auto" follows the page's own background once content.js has seen it, and the system until then */
 @media (prefers-color-scheme: dark) {
-  html:not([data-redact-palette]),
-  html[data-redact-palette="auto"] {
-    --redact-mono-palette: --redact-chalk;
+  html:not([data-redact-tone]) { --redact-palette: --redact-chalk; }
+}
+html[data-redact-tone="dark"] { --redact-palette: --redact-chalk; }
+html[data-redact-palette="ink"] { --redact-palette: --redact-ink; }
+html[data-redact-palette="chalk"] { --redact-palette: --redact-chalk; }
+html[data-redact-palette="classified"] { --redact-palette: --redact-classified; }
+html[data-redact-palette="amber"] { --redact-palette: --redact-amber; }
+
+/* Among !important rules the first layer wins: over the second one, and over every rule of the page.
+   Chrome puts an extension's stylesheet in front of the page's own, so the first layer is this one. */
+@layer redact-code, redact-text;
+
+/* Set wherever the rules below apply. inspect() in content.js needs them for the few elements that beat the rules. */
+@property --redact-own { syntax: "*"; inherits: false; }
+@property --redact-own-features { syntax: "*"; inherits: false; }
+@property --redact-own-palette { syntax: "*"; inherits: false; }
+@property --redact-own-weight { syntax: "*"; inherits: false; }
+@property --redact-own-style { syntax: "*"; inherits: false; }
+
+/* 1. Text: the whole page, or with the "code" scope only the fields you type in. The :not() list is icons and formulas. */
+@layer redact-text {
+  html:not([data-redact-off], [data-redact-scope="code"]) *,
+  html[data-redact-scope="code"]:not([data-redact-off]) :is(
+    textarea,
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"]),
+    [contenteditable], [contenteditable] *
+  ) {
+    &:not(
+      [data-redact-icon], [data-redact-probe], [data-redact-probe] *, svg, svg *, math, math *,
+      .katex, .katex *, .MathJax, .MathJax *, mjx-container, mjx-container *,
+      .fa, .fas, .far, .fab, .fal, .fad, .fa-solid, .fa-regular, .fa-brands, .fa-light, .fa-thin, .fa-duotone,
+      .material-icons, .material-icons-outlined, .material-icons-round, .material-icons-sharp,
+      .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .google-symbols,
+      .codicon, .octicon, .glyphicon, .icomoon, .bi, .ti, .ri
+    ) {
+      --redact-own: var(--redact-face) !important;
+      --redact-own-features: var(--redact-features) !important;
+      --redact-own-palette: var(--redact-palette) !important;
+      font-family: var(--redact-face) !important;
+      font-feature-settings: var(--redact-features) !important; /* "calt" 1, or letter-spacing switches the redaction off */
+      font-palette: var(--redact-palette) !important;
+    }
   }
 }
 
-html[data-redact-palette="ink"] {
-  --redact-mono-palette: --redact-ink;
+/* 2. Code keeps its columns, so it is always set in Mono. */
+@layer redact-code {
+  html:not([data-redact-off]) :is(
+    code, code *, pre, pre *, kbd, samp, tt, .font-mono, .font-mono *,
+    .monaco-editor, .monaco-editor *, .cm-editor, .cm-editor *, .CodeMirror, .CodeMirror *,
+    .ace_editor, .ace_editor *, .xterm, .xterm *, .blob-code, .blob-code *, .react-code-text, .react-code-text *,
+    [data-redact-mono]
+  ) {
+    &:not(
+      [data-redact-icon], [data-redact-probe], [data-redact-probe] *, svg, svg *, math, math *,
+      .katex, .katex *, .MathJax, .MathJax *, mjx-container, mjx-container *,
+      .fa, .fas, .far, .fab, .fal, .fad, .fa-solid, .fa-regular, .fa-brands, .fa-light, .fa-thin, .fa-duotone,
+      .material-icons, .material-icons-outlined, .material-icons-round, .material-icons-sharp,
+      .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .google-symbols,
+      .codicon, .octicon, .glyphicon, .icomoon, .bi, .ti, .ri
+    ) {
+      --redact-own: "Redact Mono", monospace !important;
+      --redact-own-features: var(--redact-features) !important;
+      --redact-own-palette: var(--redact-palette) !important;
+      --redact-own-weight: 400 !important;
+      --redact-own-style: normal !important;
+      font-family: "Redact Mono", monospace !important;
+      font-weight: 400 !important; /* a bold name in front of a plain value would be drawn apart from it */
+      font-style: normal !important;
+      font-feature-settings: var(--redact-features) !important;
+      font-palette: var(--redact-palette) !important;
+    }
+  }
 }
 
-html[data-redact-palette="chalk"] {
-  --redact-mono-palette: --redact-chalk;
-}
-
-html[data-redact-palette="classified"] {
-  --redact-mono-palette: --redact-classified;
-}
-
-html[data-redact-palette="amber"] {
-  --redact-mono-palette: --redact-amber;
-}
-
-html[data-redact-full="1"] {
-  --redact-mono-features: "calt" 1, "ss01" 1;
-}
-
-html[data-redact-hatch="1"] {
-  --redact-mono-features: "calt" 1, "ss02" 1;
-}
-
-html[data-redact-full="1"][data-redact-hatch="1"] {
-  --redact-mono-features: "calt" 1, "ss01" 1, "ss02" 1;
-}
-
-/* ============================================================================
-   SCOPE 1: WHOLE PAGE (default when data-redact-scope != "code")
-   Redacts secrets across body copy, dashboards, emails, code, inputs & logs
-   while preserving icon fonts, KaTeX/MathJax, SVG, and MathML.
-   ============================================================================ */
-html:not([data-redact-off]):not([data-redact-scope="code"])
-  *:not(#_):not(#_):not(#_):not([data-redact-icon]):not(.katex):not(.katex *):not(.MathJax):not(.MathJax *):not(mjx-container):not(mjx-container *):not(svg):not(svg *):not(math):not(math *):not(.fa):not(.fas):not(.far):not(.fab):not(.fal):not(.fad):not(.fa-solid):not(.fa-regular):not(.fa-brands):not(.material-icons):not(.material-icons-outlined):not(.material-icons-round):not(.material-icons-sharp):not(.material-symbols-outlined):not(.material-symbols-rounded):not(.material-symbols-sharp):not(.codicon):not(.glyphicon):not(.icomoon) {
-  font-family: "Redact Mono", monospace !important;
-  font-variant-ligatures: contextual !important;
-  font-feature-settings: var(--redact-mono-features, "calt" 1) !important;
-  font-palette: var(--redact-mono-palette, --redact-ink) !important;
-}
-
-/* ============================================================================
-   SCOPE 2: CODE, INPUTS & MONOSPACE ONLY (data-redact-scope="code")
-   Keeps standard site typography intact while redacting code blocks, editors,
-   terminals, inputs, textareas, and computed-monospace UI elements.
-   ============================================================================ */
-html:not([data-redact-off])[data-redact-scope="code"]
-  :is(
-    code,
-    code *,
-    pre,
-    pre *,
-    kbd,
-    samp,
-    tt,
-    var,
-    textarea,
-    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="button"]):not([type="submit"]):not([type="reset"]),
-    [contenteditable],
-    [contenteditable] *,
-    .monaco-editor,
-    .monaco-editor *,
-    .ace_editor,
-    .ace_editor *,
-    .xterm,
-    .xterm *,
-    .cm-editor,
-    .cm-editor *,
-    .CodeMirror,
-    .CodeMirror *,
-    .blob-code,
-    .blob-code *,
-    .react-code-text,
-    .react-code-text *,
-    [data-redact-mono],
-    [data-redact-mono] *
-  ):not(#_):not(#_):not(#_):not([data-redact-icon]):not(.codicon):not(.fa):not(.fas):not(.far):not(.fab):not(.material-icons):not(.material-symbols-outlined):not(svg):not(svg *) {
-  font-family: "Redact Mono", monospace !important;
-  font-variant-ligatures: contextual !important;
-  font-feature-settings: var(--redact-mono-features, "calt" 1) !important;
-  font-palette: var(--redact-mono-palette, --redact-ink) !important;
+/* 3. Gmail and others put <wbr> into long words, and Chrome draws the parts on either side of it separately. */
+@layer redact-code {
+  html:not([data-redact-off]) wbr { display: none !important; }
 }

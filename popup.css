@@ -8,25 +8,22 @@
   font-display: block;
 }
 
-@font-palette-values --redact-ink {
-  font-family: "Redact Mono";
-  base-palette: 0;
+@font-face {
+  font-family: "Redact Sans";
+  src: url("fonts/RedactSans-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
 }
 
-@font-palette-values --redact-chalk {
-  font-family: "Redact Mono";
-  base-palette: 1;
-}
-
-@font-palette-values --redact-classified {
-  font-family: "Redact Mono";
-  base-palette: 2;
-}
-
-@font-palette-values --redact-amber {
-  font-family: "Redact Mono";
-  base-palette: 3;
-}
+@font-palette-values --redact-ink { font-family: "Redact Mono"; base-palette: 0; }
+@font-palette-values --redact-ink { font-family: "Redact Sans"; base-palette: 0; }
+@font-palette-values --redact-chalk { font-family: "Redact Mono"; base-palette: 1; }
+@font-palette-values --redact-chalk { font-family: "Redact Sans"; base-palette: 1; }
+@font-palette-values --redact-classified { font-family: "Redact Mono"; base-palette: 2; }
+@font-palette-values --redact-classified { font-family: "Redact Sans"; base-palette: 2; }
+@font-palette-values --redact-amber { font-family: "Redact Mono"; base-palette: 3; }
+@font-palette-values --redact-amber { font-family: "Redact Sans"; base-palette: 3; }
 
 :root {
   color-scheme: dark;
@@ -316,6 +313,11 @@ button {
   font-palette: --redact-chalk;
 }
 
+#preview-box[data-face="sans"] {
+  font-family: "Redact Sans", sans-serif;
+  font-size: 13px;
+}
+
 #preview-box[data-full="1"]:not([data-preview-off]) {
   font-feature-settings: "calt" 1, "ss01" 1;
 }
@@ -503,6 +505,18 @@ button[data-palette="amber"] .swatch::before {
 .segmented button.is-selected {
   background: #2b2b32;
   color: var(--fg);
+}
+
+/* A label with its two-way switch */
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.choice .segmented {
+  width: 128px;
 }
 
 /* Footer */
