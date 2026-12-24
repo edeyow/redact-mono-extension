@@ -104,7 +104,9 @@
 
   /** Once per frame: see which font the page itself gives its new elements. */
   function inspect() {
-    const batch = [...waiting].filter((el) => active && el.isConnected && !seen.has(el) && !waiting.has(el.parentElement) && !el.closest(EDITORS));
+    // An element comes along with its parent, but only if the parent still has to be looked at itself
+    const unseen = new Set([...waiting].filter((el) => active && el.isConnected && !seen.has(el) && !el.closest(EDITORS)));
+    const batch = [...unseen].filter((el) => !unseen.has(el.parentElement));
     waiting = new Set();
     toneSoon();
     if (!batch.length) return;
@@ -175,7 +177,7 @@
       for (const node of addedNodes) if (active && node.nodeType === Node.ELEMENT_NODE) fresh.add(node);
     }
     for (const el of fresh) {
-      if (fresh.has(el.parentNode)) continue; // comes along with its parent
+      if (fresh.has(el.parentNode) && !seen.has(el.parentNode)) continue; // comes along with its parent
       coverShadows(el);
       inspectSoon(el);
     }
@@ -293,6 +295,6 @@
   document.addEventListener("DOMContentLoaded", () => {
     coverShadows(html);
     toneSoon(0);
-    theme.observe(document.body, themeAttributes);
+    if (document.body) theme.observe(document.body, themeAttributes); // an SVG file has none
   });
 })();
