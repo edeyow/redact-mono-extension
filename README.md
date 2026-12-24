@@ -1,6 +1,8 @@
 # Redact Mono Everywhere
 
-Press **Alt+Shift+R** before you share your screen. API keys, passwords, recovery phrases, private keys, emails, card numbers and IP addresses turn into black bars on every open page.
+Share your screen without sharing your keys. API keys, passwords, recovery phrases, private keys, emails, card numbers and IPv4 addresses turn into black bars on every page.
+
+It's on as soon as you install it. **Before you share, check for the red ON badge.** Alt+Shift+R switches it off when you need to read a key, and on again.
 
 ![The same chat twice. On the left every secret is readable, on the right each one is a black bar.](store/screenshot-1.png)
 
@@ -21,7 +23,7 @@ A red **ON** badge means it's working on this tab. No badge means it isn't.
 
 | In the popup | What it does |
 | --- | --- |
-| **Redact Everywhere** | The same as Alt+Shift+R. Click the shortcut to change it. |
+| **Redact Everywhere** | On from the start. The same switch as Alt+Shift+R. Click the shortcut to change it. |
 | **This site** | Leaves one site alone. |
 | **Whole Page / Code & Inputs** | Covers everything, or only code, terminals and the fields you type in. |
 | **Sans / Mono** | The font for ordinary text. Sans keeps chats and feeds looking normal. Code is always Mono. |
@@ -35,6 +37,8 @@ It changes how text is drawn. Anything that isn't ordinary text on a web page st
 
 - **A key that wraps onto a second line. This is the one to watch for.** Chrome draws every line on its own, so the font loses track of the key. The rest of it shows, and with a key that has hyphens, like `sk-proj-…`, often all of it. Long keys in a chat or a narrow column wrap all the time. Before you share, widen the window or zoom out until the key fits on one line.
 - **A name and a value in different styles,** like a bold *Password:* in front of a plain `hunter2`, or in front of `hunter2` set as code. Chrome draws those apart too. Inside code blocks it works, because the extension evens out bold and italics there.
+- **Keys that a page shows in capitals.** CSS can turn `sk-` into `SK-` or `Sk-` (`text-transform`), and the font goes by the exact letters. Passwords with a name in front, emails and cards still work.
+- **Other alphabets and emoji in a password.** Chrome draws them separately, so they stay readable, and so does what comes after. Accents like é are fine.
 - **Headings in a few component libraries.** A web component can force a font on the text a page puts into it, and nothing outside can overrule that.
 - **Text painted on a canvas:** Google Docs and Sheets, Figma, and the terminal in VS Code for the Web.
 - **Images, videos and PDFs.**
@@ -60,7 +64,7 @@ The fonts come from [redact-mono](https://github.com/edeyow/redact-mono). With t
 | --- | --- |
 | `scripts\sync-font.bat` | Copies freshly built fonts into `fonts/`. |
 | `scripts\package.bat` | Checks everything the store checks and builds the zip. Stops if a font is out of date. |
-| `tests\leaks.bat` | Opens a real browser and looks for readable secrets, pixel by pixel. The first run downloads that browser. |
+| `tests\leaks.bat` | Opens a real browser, looks for readable secrets pixel by pixel, and checks the shortcut and the badge. The first run downloads that browser. |
 
 Text, images and answers for the Chrome Web Store are in [`store/`](store/LISTING.md).
 

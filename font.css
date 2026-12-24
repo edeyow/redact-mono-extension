@@ -63,8 +63,9 @@ html[data-redact-palette="amber"] { --redact-palette: --redact-amber; }
    Chrome puts an extension's stylesheet in front of the page's own, so the first layer is this one. */
 @layer redact-code, redact-text;
 
-/* Set wherever the rules below apply. inspect() in content.js needs it for the few elements that beat them. */
+/* Set wherever the rules below apply. inspect() in content.js needs them for the few elements that beat the rules. */
 @property --redact-own { syntax: "*"; inherits: false; }
+@property --redact-own-features { syntax: "*"; inherits: false; }
 
 /* 1. Text: the whole page, or with the "code" scope only the fields you type in. The :not() list is icons and formulas. */
 @layer redact-text {
@@ -83,6 +84,7 @@ html[data-redact-palette="amber"] { --redact-palette: --redact-amber; }
       .codicon, .octicon, .glyphicon, .icomoon, .bi, .ti, .ri
     ) {
       --redact-own: var(--redact-face) !important;
+      --redact-own-features: var(--redact-features) !important;
       font-family: var(--redact-face) !important;
       font-feature-settings: var(--redact-features) !important; /* "calt" 1, or letter-spacing switches the redaction off */
       font-palette: var(--redact-palette) !important;
@@ -107,6 +109,7 @@ html[data-redact-palette="amber"] { --redact-palette: --redact-amber; }
       .codicon, .octicon, .glyphicon, .icomoon, .bi, .ti, .ri
     ) {
       --redact-own: "Redact Mono", monospace !important;
+      --redact-own-features: var(--redact-features) !important;
       font-family: "Redact Mono", monospace !important;
       font-weight: 400 !important; /* a bold name in front of a plain value would be drawn apart from it */
       font-style: normal !important;

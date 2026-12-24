@@ -9,14 +9,16 @@ Run `scripts\package.bat`, then upload `redact-mono-extension.zip` in the [devel
 **Description**
 
 ```
-Press Alt+Shift+R before you share your screen. API keys, passwords, recovery phrases, private keys, emails, card numbers and IP addresses turn into black bars on every open page.
+Share your screen without sharing your keys. API keys, passwords, recovery phrases, private keys, emails, card numbers and IPv4 addresses turn into black bars on every page.
+
+It's on as soon as you install it. Before you share, check for the red ON badge. Alt+Shift+R switches it off when you need to read a key, and on again.
 
 WHAT IT COVERS
 • API keys and tokens: OpenAI, Anthropic, Stripe, GitHub, AWS, Google, Slack and more
 • Values in .env files, JSON, YAML and HTTP headers
 • Recovery phrases and private keys, Ethereum and Solana
 • Database URLs, webhooks and bot tokens
-• Emails, card numbers, US Social Security numbers and IP addresses
+• Emails, card numbers, US Social Security numbers and IPv4 addresses
 
 HOW IT WORKS
 A font does the covering. The extension switches pages to Redact Sans, and code to Redact Mono, which draw a bar where a secret would be. The text on the page never changes, so nothing breaks, and switching it off brings everything back without a reload.
@@ -24,10 +26,15 @@ A font does the covering. The extension switches pages to Redact Sans, and code 
 A red ON badge tells you it's working on this tab. No badge means it isn't.
 
 WHAT IT CAN'T COVER
-A key that wraps onto a second line. Chrome draws each line on its own, so the rest of the key shows, and sometimes all of it. Widen the window until it fits on one line before you share.
-A name and a value in different styles, like a bold "Password:" in front of a plain password.
-Headings in a few component libraries that force their own font on them.
-Images, videos, PDFs, and text painted on a canvas, like Google Docs. Copy and paste still gives you the real text.
+• A key that wraps onto a second line. Chrome draws each line on its own, so the rest of the key shows, and sometimes all of it. Widen the window until it fits on one line before you share.
+• A name and a value in different styles, like a bold "Password:" in front of a plain password.
+• Keys that a page shows in capitals with CSS.
+• Other alphabets and emoji in a password. Accents are fine.
+• Headings in a few component libraries that force their own font on them.
+• Text painted on a canvas, like Google Docs, and images, videos and PDFs.
+• Everything outside the page: the address bar, autofill suggestions, tab titles, notifications and other apps.
+• Secrets it can't recognize, like "my password is hunter2" or a random string without a name in front.
+• Copy and paste, View Source and screen readers still get the real text.
 So look over the page once before you share it. If a key was ever on screen uncovered, replace it.
 
 PRIVATE BY DESIGN

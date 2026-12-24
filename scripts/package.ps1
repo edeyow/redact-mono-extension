@@ -53,7 +53,10 @@ Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 if (Test-Path $Zip) { Remove-Item $Zip }
 $archive = [System.IO.Compression.ZipFile]::Open($Zip, 'Create')
 foreach ($entry in $Ship) {
-    foreach ($file in Get-ChildItem "$Root\$entry" -Recurse -File) {
+    # Only go into folders. With -Recurse, a file name finds every file of that name, in tests\node_modules too.
+    $item = Get-Item "$Root\$entry"
+    $files = if ($item.PSIsContainer) { Get-ChildItem $item.FullName -Recurse -File } else { $item }
+    foreach ($file in $files) {
         # Forward slashes, or the folders are lost on Mac and Linux
         $name = $file.FullName.Substring($Root.Length + 1).Replace('\', '/')
         [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, $name, 'Optimal') | Out-Null
@@ -61,4 +64,16 @@ foreach ($entry in $Ship) {
     }
 }
 $archive.Dispose()
+
+# Open the finished zip and make sure nothing got in that isn't on the list
+$folders = $Ship | Where-Object { Test-Path "$Root\$_" -PathType Container }
+$archive = [System.IO.Compression.ZipFile]::OpenRead($Zip)
+$strays = $archive.Entries | ForEach-Object { $_.FullName } | Where-Object { $_ -notin $Ship -and ($_ -split '/')[0] -notin $folders }
+$archive.Dispose()
+if ($strays) {
+    Remove-Item $Zip
+    $strays | ForEach-Object { Write-Host "  - $_ is not on the list of files to ship." -ForegroundColor Red }
+    Write-Host "Not packaged." -ForegroundColor Red
+    exit 1
+}
 Write-Host "$($manifest.name) $($manifest.version): $Zip ($([math]::Round((Get-Item $Zip).Length / 1KB)) KB)" -ForegroundColor Green

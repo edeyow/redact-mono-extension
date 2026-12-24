@@ -36,6 +36,8 @@ const PAGES = {
   "a late shadow root inside two closed ones": page(`<div id="h"></div><script>const attach = (host) => { const root = host.attachShadow({ mode: "closed" }); root.innerHTML = "<div></div>"; return root; }; const inner = attach(attach(h).firstChild); setTimeout(() => ((window.closed_ = attach(inner.firstChild)).innerHTML = \`${component}\`), 300)</script>`),
   "a component that brings its own styles, like Lit does": page(`<script>const [plain, theme] = ["p { font-family: Arial }", "@layer own { p { font-family: Arial !important } }"].map((css) => { const own = new CSSStyleSheet(); own.replaceSync("* { color: #f00 }" + css); return own; }); customElements.define("x-key", class extends HTMLElement { connectedCallback() { const root = this.attachShadow({ mode: "open" }); root.adoptedStyleSheets = [plain]; queueMicrotask(() => (root.innerHTML = '<p>${token}</p>')); if (this.id) setTimeout(() => (root.adoptedStyleSheets = [theme]), 300); } })</script><x-key></x-key><x-key id="themed"></x-key>`),
   "text that arrives while its surroundings change": page(`<div id="a"><b></b></div><div id="z"></div><div id="h"></div><script>const root = (window.closed_ = h.attachShadow({ mode: "closed" })); root.innerHTML = "<style>@layer own { p { font-family: Arial !important } }</style><div></div>"; setTimeout(() => { a.insertAdjacentHTML("beforeend", '<p style="font-family: Arial !important">${token}</p>'); z.append(a); root.querySelector("div").innerHTML = '<p>${token}</p>'; root.adoptedStyleSheets = [...root.adoptedStyleSheets]; }, 300)</script>`),
+  "styles a page insists on, set later": page(`<p id="a">${token}</p><p id="b">${token}</p><script>setTimeout(() => { a.style.setProperty("font-family", "Arial", "important"); b.style.setProperty("font-feature-settings", '"calt" 0', "important"); }, 300)</script>`),
+  "a quoted password with accents and brackets": page(`<p>PASSWORD="${S("(café) d'or – 50€")}"</p>`),
   "page styles marked !important": page(`<style>@layer page { p { font-family: Arial !important } }</style><p>${token}</p><p>${"gh"}p_<span class="s" style="font-family: Arial !important">7xK9mPq2vL4nR8tW3yZ1</span></p>`),
   "break points inside a long word, like Gmail adds": page(`<p>${"gh"}p_${S("7xK9mPq2vL4n")}<wbr>${S("R8tW3yZ1aB5c")}</p>`),
   "a bold key name in a code block": page(`<pre><b>"password"</b>: ${S('"hunter2hunter2"')}</pre>`),
@@ -52,6 +54,8 @@ const LIMITS = {
   "a bold name in front of a plain value": page(`<p><b>Password:</b> ${S("hunter2hunter2")}</p>`),
   "a key that wraps": page(`<p style="width: 170px; overflow-wrap: anywhere">${token}</p>`),
   "text in a slot, in a font the component forces on it": page(`<x-card><p>${token}</p></x-card><script>setTimeout(() => { const own = new CSSStyleSheet(); own.replaceSync("@layer own { ::slotted(p) { font-family: Arial !important } }"); customElements.define("x-card", class extends HTMLElement { connectedCallback() { const root = this.attachShadow({ mode: "open" }); root.adoptedStyleSheets = [own]; setTimeout(() => (root.innerHTML = "<slot></slot>"), 100); } }); }, 200)</script>`),
+  "a key in CSS capitals": page(`<p style="text-transform: uppercase">${key}</p>`),
+  "another alphabet in a password": page(`<p>PASSWORD="${S("пароль 123")}"</p>`),
   "text on a canvas": page(`<canvas id="c" class="s" width="400" height="30"></canvas><script>const x = c.getContext("2d"); x.fillStyle = "#f00"; x.font = "16px Arial"; x.fillText("a secret", 4, 20)</script>`),
 };
 
@@ -111,6 +115,19 @@ for (const face of ["sans", "mono"]) {
     console.log(`${red > 12 ? "READABLE" : "covered "}  ${face}  ${name}`);
   }
 }
+// A fresh install is on. The shortcut switches it off and on again, and the badge says so each time.
+const tab = await browser.newPage();
+await tab.goto(`http://127.0.0.1:${server.address().port}/${encodeURIComponent("a sentence")}`);
+for (const [step, badge, covered] of [["fresh install", "ON", true], ["shortcut", "", false], ["shortcut again", "ON", true]]) {
+  if (step !== "fresh install") await worker.evaluate(() => chrome.commands.onCommand.dispatch("toggle-redact"));
+  await tab.waitForTimeout(400);
+  const shown = await worker.evaluate(async () => chrome.action.getBadgeText({ tabId: (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0].id }));
+  const works = shown === badge && (await readable("a sentence")) <= 12 === covered;
+  if (!works) failed += 1;
+  console.log(`${works ? "ok      " : "WRONG   "}  ${step}: badge "${shown}", ${covered ? "covered" : "readable"}`);
+}
+await tab.close();
+
 // These are in the README. If one of them ever comes back covered, take it out there.
 for (const name of Object.keys(LIMITS)) console.log(`${(await readable(name)) > 12 ? "known limit" : "COVERED NOW"}  ${name}`);
 

@@ -23,6 +23,7 @@
     font-style: normal !important;`;
   const rule = (layer, target, face, more = "") => `@layer redact-${layer} { :is(${target}):not(${SKIP}) {
     --redact-own: ${face} !important;
+    --redact-own-features: var(--redact-features) !important;
     font-family: ${face} !important;${more}
     font-feature-settings: var(--redact-features) !important;
     font-palette: var(--redact-palette) !important;
@@ -99,6 +100,14 @@
     return ICON_NAME.test(text) && ICON_FONT.test(family.split(",")[0]);
   }
 
+  // What has to win wherever our rules apply, the marker they leave there, and how to tell that it did win
+  const MUST_WIN = [
+    ["font-family", "--redact-own", /^"Redact /],
+    ["font-feature-settings", "--redact-own-features", /"calt"(?! 0)/],
+  ];
+  /** Does the style attribute beat our rules, with an !important of its own? */
+  const insists = (el) => el.hasAttribute("style") && MUST_WIN.some(([name, own]) => el.style?.getPropertyPriority(name) && !el.style.getPropertyValue(name).includes(own));
+
   let seen = new WeakSet();
   let waiting = new Set();
 
@@ -128,7 +137,7 @@
         const icon = isIcon(el, family);
         const mono = !icon && MONO_FONT.test(family);
         if (icon !== el.hasAttribute("data-redact-icon") || mono !== el.hasAttribute("data-redact-mono")) marks.push({ el, icon, mono });
-        if (inShadow || (el.hasAttribute("style") && el.style.getPropertyPriority("font-family"))) contested.push({ el, style });
+        if (inShadow || insists(el)) contested.push({ el, style });
       }
     }
     for (const el of batch) el.removeAttribute("data-redact-probe");
@@ -140,12 +149,13 @@
       if (icon) iconWatch.observe(el, { attributes: true, attributeFilter: ["class", "style"], childList: true, characterData: true, subtree: true });
     }
     // Only two things can beat our rules: !important in a style attribute, and a component's own cascade layer.
-    // Where that happened, put our font into the style attribute. Without our rules --redact-own is empty,
+    // Where that happened, put our value into the style attribute. Without our rules the markers are empty,
     // and what the page says counts again: its own !important, or else its stylesheets (revert-layer).
     for (const { el, style } of contested) {
-      if (style.getPropertyValue("--redact-own") && !style.fontFamily.startsWith('"Redact ')) {
-        const theirs = el.style.getPropertyPriority("font-family") ? el.style.fontFamily : "revert-layer";
-        if (!theirs.includes("--redact-own")) el.style.setProperty("font-family", `var(--redact-own, ${theirs})`, "important");
+      for (const [name, own, won] of MUST_WIN) {
+        if (!style.getPropertyValue(own) || won.test(style.getPropertyValue(name))) continue;
+        const theirs = el.style.getPropertyPriority(name) ? el.style.getPropertyValue(name) : "revert-layer";
+        if (!theirs.includes(own)) el.style.setProperty(name, `var(${own}, ${theirs})`, "important");
       }
     }
   }
@@ -156,20 +166,28 @@
     for (const el of elements) waiting.add(el);
   }
 
+  function inspectAgain(el) {
+    seen.delete(el);
+    inspectSoon(el);
+  }
+
   // Frameworks reuse elements. When an icon turns into something else, it has to be covered again.
   const iconWatch = new MutationObserver((records) => {
     for (const { target } of records) {
       const el = (target instanceof Element ? target : target.parentElement)?.closest("[data-redact-icon]");
       if (!el) continue;
       el.removeAttribute("data-redact-icon");
-      seen.delete(el);
-      inspectSoon(el);
+      inspectAgain(el);
     }
   });
 
   const added = new MutationObserver((records) => {
     const fresh = new Set();
-    for (const { target, addedNodes } of records) {
+    for (const { type, target, addedNodes } of records) {
+      if (type === "attributes") {
+        if (active && insists(target)) inspectAgain(target); // pages change styles all the time, few insist
+        continue;
+      }
       if (target === document && document.documentElement && document.documentElement !== html) {
         html = document.documentElement; // document.write() started the page over
         apply();
@@ -182,7 +200,7 @@
       inspectSoon(el);
     }
   });
-  const watch = (root) => added.observe(root, { childList: true, subtree: true });
+  const watch = (root) => added.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["style"] });
 
   /* ---------------------------------------------------------------- The "auto" palette */
 
