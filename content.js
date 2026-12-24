@@ -11,7 +11,7 @@
 
   /* ---------------------------------------------------------------- Shadow roots */
 
-  // The two rules at the end of font.css, for places a page stylesheet can't reach. Keep them in step.
+  // The rules at the end of font.css, for places a page stylesheet can't reach. Keep them in step.
   const FIELDS = `textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"]), [contenteditable], [contenteditable] *`;
   const CODE = `code, code *, pre, pre *, kbd, samp, tt, .font-mono, .font-mono *, .monaco-editor, .monaco-editor *, .cm-editor, .cm-editor *, .CodeMirror, .CodeMirror *, .ace_editor, .ace_editor *, .xterm, .xterm *, .blob-code, .blob-code *, .react-code-text, .react-code-text *, [data-redact-mono], [data-redact-mono] *`;
   const SKIP = `[data-redact-icon], [data-redact-probe], [data-redact-probe] *, svg, svg *, math, math *, .katex, .katex *, .MathJax, .MathJax *, mjx-container, mjx-container *, .fa, .fas, .far, .fab, .fal, .fad, .fa-solid, .fa-regular, .fa-brands, .fa-light, .fa-thin, .fa-duotone, .material-icons, .material-icons-outlined, .material-icons-round, .material-icons-sharp, .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .google-symbols, .codicon, .octicon, .glyphicon, .icomoon, .bi, .ti, .ri`;
@@ -33,12 +33,11 @@
   let sheetText = "";
   function updateSheet() {
     const text = active
-      ? [PALETTES, "@layer redact-code, redact-text;", rule("text", settings.scope === "code" ? FIELDS : "*", "var(--redact-face)"), rule("code", CODE, `"Redact Mono", monospace`, PLAIN)].join("\n")
+      ? [PALETTES, "@layer redact-code, redact-text;", rule("text", settings.scope === "code" ? FIELDS : "*", "var(--redact-face)"), rule("code", CODE, `"Redact Mono", monospace`, PLAIN), "@layer redact-code { wbr { display: none !important } }"].join("\n")
       : "";
     if (text !== sheetText) sheet.replaceSync((sheetText = text));
   }
 
-  const roots = new WeakSet();
   const CAN_HOST = /-|^(article|aside|blockquote|body|div|footer|h[1-6]|header|main|nav|p|section|span)$/;
   function shadowOf(el) {
     if (!CAN_HOST.test(el.localName)) return null;
@@ -50,26 +49,33 @@
   }
 
   /** Cover every shadow root in this subtree right away, before it gets painted. */
-  function coverShadows(node, again = false) {
+  function coverShadows(node) {
+    if (!active) return;
     const walker = document.createTreeWalker(node, NodeFilter.SHOW_ELEMENT);
     for (let el = node.nodeType === Node.ELEMENT_NODE ? node : walker.nextNode(); el; el = walker.nextNode()) {
       const root = el instanceof HTMLElement ? shadowOf(el) : null;
-      if (!root || (roots.has(root) && !again)) continue;
-      if (!roots.has(root)) {
-        roots.add(root);
-        root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
-        watch(root);
-      }
-      coverShadows(root, again);
+      if (!root) continue;
+      if (!root.adoptedStyleSheets.includes(sheet)) root.adoptedStyleSheets = [sheet, ...root.adoptedStyleSheets];
+      watch(root);
+      coverShadows(root);
       inspectSoon(...root.children);
     }
   }
 
-  // shadow-main.js reports roots attached to elements that were already on the page.
-  // For an element inside a closed root the path ends at the outer host, so look through that one again.
+  // shadow-main.js reports new roots, and roots whose list of styles was replaced. For one inside a closed
+  // root the path ends at the outer host, so coverShadows() goes through all of it: once, not once per root.
+  let hosts = new Set();
   window.addEventListener("redact-shadow", (event) => {
     const host = event.composedPath()[0];
-    if (active && host instanceof HTMLElement) coverShadows(host, roots.has(shadowOf(host)));
+    if (!(host instanceof HTMLElement)) return;
+    if (!hosts.size) {
+      queueMicrotask(() => {
+        const batch = hosts;
+        hosts = new Set();
+        batch.forEach(coverShadows);
+      });
+    }
+    hosts.add(host);
   }, true);
 
   /* ---------------------------------------------------------------- Icons and code */
@@ -82,15 +88,6 @@
   const MONO_FONT = /\bmonospace\b|\bmono\b|consolas|menlo|monaco|courier|fira ?code|cascadia|inconsolata|iosevka/i;
   // Editors re-render when an attribute changes inside them, and font.css knows them all by name
   const EDITORS = `[contenteditable]:not([contenteditable="false"]), .monaco-editor, .cm-editor, .CodeMirror, .ace_editor, .xterm`;
-
-  /** Wrappers draw nothing themselves, and asking for a font is the slow part, so they are left out. */
-  function drawsText(el) {
-    if (!el.firstElementChild) return true;
-    for (let node = el.firstChild; node; node = node.nextSibling) {
-      if (node.nodeType === Node.TEXT_NODE && node.data.trim()) return true;
-    }
-    return false;
-  }
 
   function isIcon(el, family) {
     if (el.childElementCount) return false;
@@ -105,7 +102,7 @@
 
   /** Once per frame: see which font the page itself gives its new elements. */
   function inspect() {
-    const batch = [...waiting].filter((el) => el.isConnected && !seen.has(el) && !waiting.has(el.parentElement) && !el.closest(EDITORS));
+    const batch = [...waiting].filter((el) => active && el.isConnected && !seen.has(el) && !waiting.has(el.parentElement) && !el.closest(EDITORS));
     waiting = new Set();
     toneSoon();
     if (!batch.length) return;
@@ -113,37 +110,38 @@
     // font.css skips anything under a probe, so for a moment the page's own fonts show through.
     // It is all undone before the browser can paint.
     for (const el of batch) el.setAttribute("data-redact-probe", "");
-    const icons = [];
-    const mono = [];
-    const pinned = [];
+    const marks = [];
+    const contested = [];
     for (const top of batch) {
+      const inShadow = top.getRootNode() !== document;
       const walker = document.createTreeWalker(top, NodeFilter.SHOW_ELEMENT, (el) => (seen.has(el) || el.matches(EDITORS) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT));
       for (let el = top; el; el = walker.nextNode()) {
         if (seen.has(el)) continue;
         seen.add(el);
-        if (!(el instanceof HTMLElement) || !drawsText(el)) continue;
-        const family = getComputedStyle(el).fontFamily;
-        if (isIcon(el, family)) {
-          icons.push(el);
-          continue;
-        }
-        if (MONO_FONT.test(family)) mono.push(el);
-        if (el.hasAttribute("style") && el.style.getPropertyPriority("font-family")) pinned.push(el);
+        if (!(el instanceof HTMLElement)) continue;
+        const style = getComputedStyle(el);
+        const family = style.fontFamily;
+        const icon = isIcon(el, family);
+        const mono = !icon && MONO_FONT.test(family);
+        if (icon !== el.hasAttribute("data-redact-icon") || mono !== el.hasAttribute("data-redact-mono")) marks.push({ el, icon, mono });
+        if (inShadow || (el.hasAttribute("style") && el.style.getPropertyPriority("font-family"))) contested.push({ el, style, family });
       }
     }
     for (const el of batch) el.removeAttribute("data-redact-probe");
     // While the page is still arriving, the parser can add a shadow root after it reported the element
     if (document.readyState === "loading") batch.forEach(coverShadows);
-    for (const el of mono) el.setAttribute("data-redact-mono", "");
-    for (const el of pinned) {
-      // No stylesheet can beat !important in a style attribute, so our font goes in front of it, in there.
-      // --redact-own comes from our rules: where they don't apply, the element keeps its own font.
-      const own = el.style.fontFamily;
-      if (own && !own.startsWith("var(--redact-own")) el.style.setProperty("font-family", `var(--redact-own, ${own})`, "important");
+    for (const { el, icon, mono } of marks) {
+      el.toggleAttribute("data-redact-icon", icon);
+      el.toggleAttribute("data-redact-mono", mono);
+      if (icon) iconWatch.observe(el, { attributes: true, attributeFilter: ["class", "style"], childList: true, characterData: true, subtree: true });
     }
-    for (const el of icons) {
-      el.setAttribute("data-redact-icon", "");
-      iconWatch.observe(el, { attributes: true, attributeFilter: ["class", "style"], childList: true, characterData: true, subtree: true });
+    // Only two things can beat our rules: !important in a style attribute, and a component's own cascade layer.
+    // Where that happened, put our font into the style attribute. Without our rules --redact-own is empty,
+    // and the page's own font counts again.
+    for (const { el, style, family } of contested) {
+      if (style.getPropertyValue("--redact-own") && !style.fontFamily.startsWith('"Redact ')) {
+        el.style.setProperty("font-family", `var(--redact-own, ${family})`, "important");
+      }
     }
   }
 
@@ -250,7 +248,7 @@
     if (active && !wasActive) {
       // Nobody looked at the page while this was off
       seen = new WeakSet();
-      coverShadows(html, true);
+      coverShadows(html);
       inspectSoon(html);
     }
     report();

@@ -37,7 +37,7 @@ It changes how text is drawn. Anything that isn't ordinary text on a web page st
 - **A name and a value in different styles,** like a bold *Password:* in front of a plain `hunter2`, or in front of `hunter2` set as code. Chrome draws those apart too. Inside code blocks it works, because the extension evens out bold and italics there.
 - **Text painted on a canvas:** Google Docs and Sheets, Figma, and the terminal in VS Code for the Web.
 - **Images, videos and PDFs.**
-- **Everything outside the page:** the address bar, tab titles, notifications, other apps, DevTools.
+- **Everything outside the page:** the address bar, autofill suggestions, tab titles, notifications, other apps, DevTools.
 - **Secrets it can't recognize,** like "my password is hunter2" or a random string without a name in front.
 - **Copies.** Copy and paste, View Source and screen readers still get the real text.
 

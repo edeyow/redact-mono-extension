@@ -1,27 +1,26 @@
-// Redact Mono Everywhere — MAIN world Shadow DOM hook (runs at document_start).
-// Patches Element.prototype.attachShadow so newly attached open & closed shadow roots
-// notify the isolated-world content script immediately with zero DOM mutation.
+// Redact Mono Everywhere: runs in the page's own world, before its scripts.
+// The content script can't see a shadow root being attached, or its list of styles being replaced, which
+// drops the one we added. Lit, for one, sets that list right after attaching. So say when either happens.
 (() => {
   const GUARD = Symbol.for("__redact_mono_shadow_hook__");
   if (window[GUARD]) return;
   window[GUARD] = true;
 
-  const EVENT_NAME = "redact-shadow";
-  const origAttachShadow = Element.prototype.attachShadow;
-  if (typeof origAttachShadow !== "function") return;
+  const tell = (host) => host.dispatchEvent(new CustomEvent("redact-shadow", { bubbles: true, composed: true }));
 
-  Element.prototype.attachShadow = function attachShadowPatched(init) {
-    const root = origAttachShadow.call(this, init);
-    try {
-      this.dispatchEvent(
-        new CustomEvent(EVENT_NAME, {
-          bubbles: true,
-          composed: true
-        })
-      );
-    } catch {
-      // Ignore if host cannot dispatch events in exotic custom element states.
-    }
+  const { attachShadow } = Element.prototype;
+  Element.prototype.attachShadow = function (init) {
+    const root = attachShadow.call(this, init);
+    tell(this);
     return root;
   };
+
+  const styles = Object.getOwnPropertyDescriptor(ShadowRoot.prototype, "adoptedStyleSheets");
+  Object.defineProperty(ShadowRoot.prototype, "adoptedStyleSheets", {
+    ...styles,
+    set(list) {
+      styles.set.call(this, list);
+      tell(this.host);
+    },
+  });
 })();

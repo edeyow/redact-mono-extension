@@ -1,5 +1,5 @@
 /* Redact Mono Everywhere: the whole job. No text on the page is read or changed.
-   content.js carries a copy of the two rules at the bottom into shadow roots: keep them in step. */
+   content.js carries a copy of the rules at the bottom into shadow roots: keep them in step. */
 
 /* font-display: block, because swap would show the secrets in a fallback font until this one loads.
    unicode-range leaves out U+E000-F8FF, where icon fonts keep their glyphs. */
@@ -63,7 +63,7 @@ html[data-redact-palette="amber"] { --redact-palette: --redact-amber; }
    Chrome puts an extension's stylesheet in front of the page's own, so the first layer is this one. */
 @layer redact-code, redact-text;
 
-/* Lets an element whose own style attribute says !important follow the rules below, see inspect() in content.js */
+/* Set wherever the rules below apply. inspect() in content.js needs it for the few elements that beat them. */
 @property --redact-own { syntax: "*"; inherits: false; }
 
 /* 1. Text: the whole page, or with the "code" scope only the fields you type in. The :not() list is icons and formulas. */
@@ -116,4 +116,9 @@ html[data-redact-palette="amber"] { --redact-palette: --redact-amber; }
       font-palette: var(--redact-palette) !important;
     }
   }
+}
+
+/* 3. Gmail and others put <wbr> into long words, and Chrome draws the parts on either side of it separately. */
+@layer redact-code {
+  html:not([data-redact-off]) wbr { display: none !important; }
 }
