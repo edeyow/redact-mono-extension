@@ -33,7 +33,7 @@ A red **ON** badge means this tab is covered. No badge means it isn't.
 
 It changes how text is drawn. Anything that isn't ordinary text on a web page stays readable:
 
-- **A key that wraps onto a second line.** Chrome starts over on each line, so the rest of the key shows. Widen the window or zoom out.
+- **A key that wraps onto a second line. This is the one to watch for.** Chrome draws every line on its own, so the font loses track of the key. The rest of it shows, and with a key that has hyphens, like `sk-proj-…`, often all of it. Long keys in a chat or a narrow column wrap all the time. Before you share, widen the window or zoom out until the key fits on one line.
 - **Text painted on a canvas:** Google Docs and Sheets, Figma, and the terminal in VS Code for the Web.
 - **Images, videos and PDFs.**
 - **Everything outside the page:** the address bar, tab titles, notifications, other apps, DevTools.
@@ -58,7 +58,7 @@ The fonts come from [redact-mono](https://github.com/edeyow/redact-mono). With t
 | --- | --- |
 | `scripts\sync-font.bat` | Copies freshly built fonts into `fonts/`. |
 | `scripts\package.bat` | Checks everything the store checks and builds the zip. Stops if a font is out of date. |
-| `node tests/leaks.mjs` | Opens a real browser and looks for readable secrets, pixel by pixel. Needs `npm install --no-save playwright pngjs` and `npx playwright install chromium` once. |
+| `tests\leaks.bat` | Opens a real browser and looks for readable secrets, pixel by pixel. The first run downloads that browser. |
 
 Text, images and answers for the Chrome Web Store are in [`store/`](store/LISTING.md).
 

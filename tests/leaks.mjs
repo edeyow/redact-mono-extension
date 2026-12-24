@@ -1,9 +1,10 @@
 // Opens real pages in Chromium with the extension loaded and looks for readable secrets.
 // Text is painted pure red and the bars are not, so red pixels where a secret sits mean it can be read.
 //
-//   npm install --no-save playwright pngjs
+//   cd tests
+//   npm install --no-package-lock
 //   npx playwright install chromium
-//   node tests/leaks.mjs
+//   npm test
 import http from "node:http";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

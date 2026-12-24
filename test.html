@@ -172,6 +172,8 @@
       content: "\e001";
     }
 
+    .line { white-space: nowrap; }
+
     .note {
       margin-top: 10px;
       font-size: 12px;
@@ -217,7 +219,7 @@ PROD_HOST=192.168.1.42</pre>
         <h2>3. Ordinary Text</h2>
         <p>
           With <strong>Whole Page</strong>, secrets in a sentence are covered:
-          founder@startup.io, 192.168.1.42 or sk-proj-9xK2mPq8vL4nR7tW3yZ1aB5c.
+          founder@startup.io, 192.168.1.42 or <span class="line">sk-proj-9xK2mPq8vL4nR7tW3yZ1aB5c.</span>
         </p>
         <p>
           With <strong>Code &amp; Inputs</strong>, this paragraph keeps the page's own font,
@@ -230,7 +232,7 @@ PROD_HOST=192.168.1.42</pre>
         <h2>4. Editable Inputs &amp; Textarea</h2>
         <div class="field-row">
           <input type="text" value="Authorization: Bearer tok_live_9xK2mPq8vL4nR7tW3yZ1" aria-label="Bearer header" />
-          <textarea rows="3" aria-label="Env textarea">DB_PASSWORD=supersecret_password_99
+          <textarea rows="4" wrap="off" aria-label="Env textarea">DB_PASSWORD=supersecret_password_99
 PRIVATE_KEY=0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d
 SMTP_USER=ops@example.com</textarea>
         </div>
@@ -255,6 +257,12 @@ const cfg = { AUTH: false, TOKEN_EXPIRY: 3600 };</pre>
           <span class="fake-icon" id="icon-check" title="Simulated PUA icon font"></span>
           <span class="note" style="margin: 0;">An icon font. It should keep its own font and get the attribute <code>data-redact-icon</code>.</span>
         </div>
+      </section>
+
+      <section class="card">
+        <h2>7. Watch Out: a Key That Wraps</h2>
+        <p style="width: 230px; margin: 0;">the key is sk-proj-9xK2mPq8vL4nR7tW3yZ1aB5c</p>
+        <p class="note">This one is readable, and nothing is broken: Chrome draws every line on its own, so the font loses track of the key. Widen the window until a key fits on one line before you share.</p>
       </section>
     </div>
   </div>

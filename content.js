@@ -83,11 +83,17 @@
   // Rows in a list are styled alike, so elements with the same tags and classes all the way up share
   // one lookup. Asking the browser for every element's font would double the time a big page takes.
   const kindOf = new WeakMap(); // element -> its entry in kinds
-  const kinds = new Map(); // "parent entry, tag, class, style" -> { id, family }
+  const kinds = new Map(); // "parent entry, tag, class, inline font" -> { id, family }
+  let lastId = 0;
   function familyOf(el) {
-    const key = `${kindOf.get(el.parentElement)?.id ?? ""} ${el.localName} ${el.className} ${el.getAttribute("style") ?? ""}`;
+    // Only the font of an inline style: endless feeds give every row a transform of its own
+    const inline = el.hasAttribute("style") ? el.style.fontFamily : "";
+    const key = `${kindOf.get(el.parentElement)?.id ?? ""} ${el.localName} ${el.className} ${inline}`;
     let kind = kinds.get(key);
-    if (!kind) kinds.set(key, (kind = { id: kinds.size, family: getComputedStyle(el).fontFamily }));
+    if (!kind) {
+      if (kinds.size > 5000) kinds.clear();
+      kinds.set(key, (kind = { id: ++lastId, family: getComputedStyle(el).fontFamily }));
+    }
     kindOf.set(el, kind);
     return kind.family;
   }
@@ -218,12 +224,9 @@
 
   /** The site in the address bar, also from inside a frame. */
   function siteKey() {
-    let url = location;
-    if (window !== window.top) {
-      const origins = location.ancestorOrigins;
-      if (origins.length) url = URL.parse(origins[origins.length - 1]) ?? location;
-    }
-    return url.protocol === "file:" ? "local-file" : url.hostname.toLowerCase();
+    const top = [...location.ancestorOrigins].at(-1) ?? location.origin; // "null" if that page is sandboxed
+    if (top.startsWith("http")) return new URL(top).hostname;
+    return location.protocol === "file:" || top.startsWith("file:") ? "local-file" : location.hostname;
   }
 
   function apply() {

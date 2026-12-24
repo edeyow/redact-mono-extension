@@ -24,7 +24,9 @@ A font does the covering. The extension switches pages to Redact Sans, and code 
 A red ON badge tells you this tab is covered. No badge means it isn't.
 
 WHAT IT CAN'T COVER
-Images, videos, PDFs, and text painted on a canvas, like Google Docs. A key that wraps onto a second line shows the rest there. Copy and paste still gives you the real text. If a key was ever on screen uncovered, replace it.
+A key that wraps onto a second line. Chrome draws each line on its own, so the rest of the key shows, and sometimes all of it. Widen the window until it fits on one line before you share.
+Images, videos, PDFs, and text painted on a canvas, like Google Docs. Copy and paste still gives you the real text.
+If a key was ever on screen uncovered, replace it.
 
 PRIVATE BY DESIGN
 No network requests, no accounts, no tracking. The fonts are inside the extension. Open source: github.com/edeyow/redact-mono-extension
