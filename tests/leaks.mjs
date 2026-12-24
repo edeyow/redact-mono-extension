@@ -1,0 +1,116 @@
+// Opens real pages in Chromium with the extension loaded and looks for readable secrets.
+// Text is painted pure red and the bars are not, so red pixels where a secret sits mean it can be read.
+//
+//   npm install --no-save playwright pngjs
+//   npx playwright install chromium
+//   node tests/leaks.mjs
+import http from "node:http";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright";
+import { PNG } from "pngjs";
+
+const extension = fileURLToPath(new URL("..", import.meta.url));
+
+// Fake secrets, put together here so no secret scanner trips over this file. S marks what must be hidden.
+const S = (text) => `<span class="s">${text}</span>`;
+const key = `${"sk"}-${S("proj-9xK2mPq8vL4nR7tW3yZ1")}`;
+const token = `${"gh"}p_${S("7xK9mPq2vL4nR8tW3yZ1aB5c")}`;
+const page = (body, style = "") =>
+  `<!doctype html><meta charset="utf-8"><style>* { color: #f00 } body { font: 15px/22px Arial; background: #fff; ${style} }</style><body>${body}`;
+const component = `<style>p { font-family: Arial }</style><p>${token}</p>`; // real components set their own font
+
+const PAGES = {
+  "a sentence": page(`<p>my key is ${key} lol</p>`),
+  "a link and bold text": page(`<p>mail <a href="#">${S("sam@acme.dev")}</a></p><p><b>${S("founder@startup.io")}</b></p>`),
+  "tight letter-spacing": page(`<p style="letter-spacing: -.02em">${token}</p>`),
+  "text-rendering: optimizeSpeed": page(`<p style="text-rendering: optimizeSpeed">${token}</p>`),
+  "a code block": page(`<pre>DB_PASSWORD=${S("hunter2hunter2")}\nMNEMONIC="${S("abandon ability able about")}"</pre>`),
+  "an editor with no-break spaces": page(`<div class="monaco-editor"><span>password:&nbsp;</span>${S("hunter2hunter2")}</div>`),
+  "an input and a textarea": page(`<input size="40" value="${"gh"}p_7xK9mPq2vL4nR8tW3yZ1"><br><textarea cols="40" rows="1">${"gh"}p_7xK9mPq2vL4nR8tW3yZ1</textarea>`),
+  "an open shadow root": page(`<div id="h"></div><script>h.attachShadow({ mode: "open" }).innerHTML = \`${component}\`</script>`),
+  "a closed shadow root": page(`<div id="h"></div><script>(window.closed_ = h.attachShadow({ mode: "closed" })).innerHTML = \`${component}\`</script>`),
+  "the end of a 12,000-element page": page(`<div style="height: 60px; overflow: hidden">${"<i>x</i>".repeat(12000)}</div><div><template shadowrootmode="open">${component}</template></div>`),
+  "an icon that turned into text": page(`<style>@font-face { font-family: "My Icons"; src: local("Arial") } b { font-family: "My Icons" }</style><b id="b">home</b><script>setTimeout(() => (b.innerHTML = '${S("sam@acme.dev")}'), 300)</script>`),
+  "an email body (srcdoc frame)": page(`<iframe width="500" height="60" srcdoc='${page(key).replaceAll("'", "&#39;")}'></iframe>`),
+  "a frame written by a script": page(`<iframe id="f" width="500" height="60"></iframe><script>f.contentDocument.write(\`${page(key)}\`); f.contentDocument.close()</script>`),
+  "a blob: frame": page(`<iframe id="f" width="500" height="60"></iframe><script>f.src = URL.createObjectURL(new Blob([\`${page(key)}\`], { type: "text/html" }))</script>`),
+  "a frame from another site": page(`<iframe width="500" height="60" src="http://localhost:PORT/${encodeURIComponent("a sentence")}"></iframe>`),
+  "a page that blocks other fonts": page(`<p>${key}</p>`),
+};
+const LIMITS = {
+  "a key that wraps": page(`<p style="width: 170px; overflow-wrap: anywhere">${token}</p>`),
+  "text on a canvas": page(`<canvas id="c" class="s" width="400" height="30"></canvas><script>const x = c.getContext("2d"); x.fillStyle = "#f00"; x.font = "16px Arial"; x.fillText("a secret", 4, 20)</script>`),
+};
+
+const server = http.createServer((request, response) => {
+  const name = decodeURIComponent(request.url.slice(1));
+  const headers = { "content-type": "text/html; charset=utf-8" };
+  if (name.includes("blocks other fonts")) headers["content-security-policy"] = "default-src 'none'; style-src 'unsafe-inline'; font-src 'none'";
+  response.writeHead(200, headers).end((PAGES[name] ?? LIMITS[name] ?? "").replace("PORT", server.address().port));
+});
+await new Promise((ready) => server.listen(0, ready));
+
+const profile = mkdtempSync(join(tmpdir(), "redact-"));
+const browser = await chromium.launchPersistentContext(profile, {
+  channel: "chromium",
+  viewport: { width: 700, height: 300 },
+  args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
+});
+const worker = browser.serviceWorkers()[0] ?? (await browser.waitForEvent("serviceworker"));
+
+/** Count red pixels where the secrets of one page are, frames and shadow roots included. */
+async function readable(name) {
+  const tab = await browser.newPage();
+  await tab.goto(`http://127.0.0.1:${server.address().port}/${encodeURIComponent(name)}`);
+  await tab.waitForTimeout(700);
+  let red = 0;
+  let found = 0;
+  for (const frame of tab.frames()) {
+    const inset = frame === tab.mainFrame() ? { x: 0, y: 0 } : await (await frame.frameElement()).boundingBox();
+    const border = frame === tab.mainFrame() ? 0 : 2;
+    const boxes = await frame.evaluate(() => {
+      const roots = [document, window.closed_, ...[...document.querySelectorAll("*")].map((el) => el.shadowRoot)].filter(Boolean);
+      const spots = roots.flatMap((root) => [...root.querySelectorAll(".s, input, textarea")]);
+      return spots.flatMap((el) => {
+        el.scrollIntoView({ block: "center" });
+        // In a field, skip the prefix that stays readable
+        const field = "value" in el;
+        return [...el.getClientRects()].map((r) => ({ x: r.x + (field ? 40 : 1), y: r.y + 3, width: field ? 130 : r.width - 2, height: r.height - 6 }));
+      });
+    });
+    for (const box of boxes) {
+      found += 1;
+      const clip = { ...box, x: box.x + inset.x + border, y: box.y + inset.y + border };
+      const { data } = PNG.sync.read(await tab.screenshot({ clip }));
+      for (let i = 0; i < data.length; i += 4) if (data[i] > 150 && data[i + 1] < 110 && data[i + 2] < 110) red += 1;
+    }
+  }
+  await tab.close();
+  return found ? red : Infinity; // a page without secrets tests nothing
+}
+
+let failed = 0;
+for (const face of ["sans", "mono"]) {
+  await worker.evaluate((settings) => chrome.storage.local.set(settings), { face });
+  const results = await Promise.all(Object.keys(PAGES).map(async (name) => [name, await readable(name)]));
+  for (const [name, red] of results) {
+    if (red > 12) failed += 1;
+    console.log(`${red > 12 ? "READABLE" : "covered "}  ${face}  ${name}`);
+  }
+}
+// These two are in the README. If one of them ever comes back covered, take it out there.
+for (const name of Object.keys(LIMITS)) console.log(`${(await readable(name)) > 12 ? "known limit" : "COVERED NOW"}  ${name}`);
+
+// Without the extension everything has to show up as readable, or this test sees nothing
+await worker.evaluate(() => chrome.storage.local.set({ enabled: false }));
+const blind = (await Promise.all(Object.keys(PAGES).map(async (name) => [name, await readable(name)]))).filter(([, red]) => red <= 12);
+for (const [name] of blind) console.log(`TEST IS BLIND  ${name}`);
+
+await browser.close();
+server.close();
+rmSync(profile, { recursive: true, force: true });
+console.log(failed || blind.length ? "FAILED" : "Nothing to read here.");
+process.exit(failed || blind.length ? 1 : 0);

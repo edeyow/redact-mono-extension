@@ -1,16 +1,10 @@
 // Redact Mono Everywhere — Popup Controller
 // Binds popup UI controls to chrome.storage.local and keeps the live Redact Mono preview synced.
 
-const DEFAULTS = {
-  enabled: true,
-  scope: "all",
-  palette: "auto",
-  fullBlackout: false,
-  hatchTape: false,
-  disabledSites: []
-};
+const DEFAULTS = globalThis.REDACT_DEFAULTS;
 
 let state = { ...DEFAULTS };
+let covered = false; // only true once the tab's own content script has answered
 let currentSiteKey = "";
 let currentSiteLabel = "";
 
@@ -28,6 +22,7 @@ const elBtnTestPage = document.getElementById("btn-test-page");
 const elBtnShortcuts = document.getElementById("btn-shortcuts");
 const scopeButtons = Array.from(document.querySelectorAll("button[data-scope]"));
 const paletteButtons = Array.from(document.querySelectorAll("button[data-palette]"));
+const faceButtons = Array.from(document.querySelectorAll("button[data-face]"));
 
 function parseSiteFromUrl(urlStr) {
   if (!urlStr) return { key: "", label: "Browser page" };
@@ -53,7 +48,7 @@ function render() {
   const disabledSites = Array.isArray(state.disabledSites) ? state.disabledSites : [];
   const siteSupported = currentSiteKey !== "";
   const sitePaused = siteSupported && disabledSites.includes(currentSiteKey);
-  const effectivelyActive = Boolean(state.enabled) && !sitePaused;
+  const effectivelyActive = Boolean(state.enabled) && !sitePaused && covered;
 
   // Global & status banner
   document.body.classList.toggle("is-armed", effectivelyActive);
@@ -65,8 +60,12 @@ function render() {
   if (elStatusLabel) {
     if (!state.enabled) {
       elStatusLabel.textContent = "STANDBY";
+    } else if (!siteSupported) {
+      elStatusLabel.textContent = "CAN'T COVER THIS PAGE";
     } else if (sitePaused) {
-      elStatusLabel.textContent = "PAUSED ON SITE";
+      elStatusLabel.textContent = "PAUSED ON THIS SITE";
+    } else if (!covered) {
+      elStatusLabel.textContent = "RELOAD TAB TO COVER IT";
     } else {
       elStatusLabel.textContent = "ARMED";
     }
@@ -102,6 +101,13 @@ function render() {
     btn.setAttribute("aria-pressed", selected ? "true" : "false");
   }
 
+  // Typeface buttons
+  for (const btn of faceButtons) {
+    const selected = btn.dataset.face === state.face;
+    btn.classList.toggle("is-selected", selected);
+    btn.setAttribute("aria-pressed", selected ? "true" : "false");
+  }
+
   // Feature toggles (ss01 / ss02)
   if (elToggleFull) {
     elToggleFull.checked = Boolean(state.fullBlackout);
@@ -119,6 +125,7 @@ function render() {
     }
 
     elPreviewBox.setAttribute("data-palette", state.palette || "auto");
+    elPreviewBox.setAttribute("data-face", state.face);
     elPreviewBox.classList.toggle("is-light-surface", state.palette === "ink");
 
     if (state.fullBlackout) {
@@ -158,7 +165,13 @@ async function init() {
   currentSiteKey = parsed.key;
   currentSiteLabel = parsed.label;
 
+  // A tab that was open before the install has no content script, so nothing on it is covered
+  covered = await chrome.tabs.sendMessage(activeTab?.id ?? -1, { type: "redact:ask" }, { frameId: 0 }).then(Boolean, () => false);
   render();
+
+  // Another extension may have taken Alt+Shift+R, or the user picked something else
+  const [shortcut] = (await chrome.commands.getAll()).filter((command) => command.name === "toggle-redact");
+  elHotkeyBadge.textContent = shortcut?.shortcut || "Set shortcut";
 
   // Keep popup synced if user hits Alt+Shift+R while popup is open
   chrome.storage.onChanged.addListener((changes, areaName) => {
@@ -206,6 +219,10 @@ async function init() {
         persist({ palette });
       }
     });
+  }
+
+  for (const btn of faceButtons) {
+    btn.addEventListener("click", () => persist({ face: btn.dataset.face }));
   }
 
   elToggleFull?.addEventListener("change", () => {

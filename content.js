@@ -1,426 +1,279 @@
-// Redact Mono Everywhere — Isolated-World Content Script (runs at document_start).
-// Zero DOM text mutation: toggles <html> data attributes, protects icon fonts,
-// detects computed-monospace regions, and penetrates open & closed Shadow DOM.
+// Redact Mono Everywhere: runs in every frame, before the page's own scripts.
+// font.css does the covering. This file switches it on and off, picks the palette that shows up
+// on the page, keeps icons and code in the right font, and brings the same rules into shadow roots.
 (() => {
-  const GUARD = "__redact_mono_content_loaded__";
-  if (window[GUARD]) return;
-  window[GUARD] = true;
+  if (window.redactLoaded) return;
+  window.redactLoaded = true;
 
-  const DEFAULTS = {
-    enabled: true,
-    scope: "all",
-    palette: "auto",
-    fullBlackout: false,
-    hatchTape: false,
-    disabledSites: []
-  };
+  let html = document.documentElement;
+  const settings = { ...globalThis.REDACT_DEFAULTS };
+  let active = true; // font.css covers the page from the first paint, until the settings say otherwise
 
-  const ICON_FONT_RE =
-    /\b(font\s*awesome|fontawesome|material\s*(icons|symbols)|ionicons|icomoon|codicon|octicon|bootstrap-icons|remixicon|feather|lucide|typicons|weathericons|dashicons|elusive|foundation-icons|simple-line-icons|themify|pe-icon|et-line|dripicons|eva-icons|boxicons|tabler-icons|heroicons|phosphor|sf\s*symbols|glyphicons?|linea|icofont|fluentui|fabricmdl2|segoe\s*mdl2|segoe\s*fluent|apple\s*color\s*emoji|noto\s*color\s*emoji)\b/i;
+  /* ---------------------------------------------------------------- Shadow roots */
 
-  const MONO_FONT_RE =
-    /\b(monospace|ui-monospace|sfmono|sf\s*mono|geist\s*mono|jetbrains\s*mono|fira\s*code|fira\s*mono|cascadia|consolas|menlo|monaco|dejavu\s*sans\s*mono|liberation\s*mono|ubuntu\s*mono|roboto\s*mono|source\s*code\s*pro|ibm\s*plex\s*mono|inconsolata|hack|iosevka|dank\s*mono|berkeley\s*mono|courier)\b/i;
+  // The two rules at the end of font.css, for places a page stylesheet can't reach. Keep them in step.
+  const FIELDS = `textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"]), [contenteditable], [contenteditable] *`;
+  const CODE = `code, code *, pre, pre *, kbd, samp, tt, .font-mono, .font-mono *, .monaco-editor, .monaco-editor *, .cm-editor, .cm-editor *, .CodeMirror, .CodeMirror *, .ace_editor, .ace_editor *, .xterm, .xterm *, .blob-code, .blob-code *, .react-code-text, .react-code-text *, [data-redact-mono], [data-redact-mono] *`;
+  const SKIP = `[data-redact-icon], [data-redact-probe], [data-redact-probe] *, svg, svg *, math, math *, .katex, .katex *, .MathJax, .MathJax *, mjx-container, mjx-container *, .fa, .fas, .far, .fab, .fal, .fad, .fa-solid, .fa-regular, .fa-brands, .fa-light, .fa-thin, .fa-duotone, .material-icons, .material-icons-outlined, .material-icons-round, .material-icons-sharp, .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .google-symbols, .codicon, .octicon, .glyphicon, .icomoon, .bi, .ti, .ri`;
+  const STRONG = ":not(#_):not(#_):not(#_)";
+  const PALETTES = ["ink", "chalk", "classified", "amber"]
+    .flatMap((name, i) => ["Mono", "Sans"].map((cut) => `@font-palette-values --redact-${name} { font-family: "Redact ${cut}"; base-palette: ${i}; }`))
+    .join("\n");
+  const rule = (target, face, strong) => `:is(${target})${strong}:not(${SKIP}) {
+    font-family: ${face} !important;
+    font-variant-ligatures: contextual !important;
+    font-feature-settings: var(--redact-features) !important;
+    font-palette: var(--redact-palette) !important;
+  }`;
 
-  const PUA_RE = /[\uE000-\uF8FF]/;
-  const SHADOW_EVENT = "__redact_mono_shadow__";
+  const sheet = new CSSStyleSheet();
+  let sheetText = "";
+  function updateSheet() {
+    const text = active
+      ? [PALETTES, rule(settings.scope === "code" ? FIELDS : "*", "var(--redact-face)", STRONG), rule(CODE, `"Redact Mono", monospace`, `${STRONG}:not(#_)`)].join("\n")
+      : "";
+    if (text !== sheetText) sheet.replaceSync((sheetText = text));
+  }
 
-  const SKIP_TAGS = new Set([
-    "HTML", "HEAD", "BODY", "SCRIPT", "STYLE", "LINK", "META", "NOSCRIPT",
-    "TITLE", "BASE", "BR", "WBR", "HR", "IMG", "PICTURE", "SOURCE", "VIDEO",
-    "AUDIO", "TRACK", "CANVAS", "IFRAME", "OBJECT", "EMBED", "SVG", "MATH"
-  ]);
-
-  let settings = { ...DEFAULTS };
-  let isActive = true;
-  let lastReportedActive = null;
-
-  const patchedRoots = new WeakSet();
-  const observedRoots = new WeakSet();
-  const scannedElements = new WeakSet();
-  const pendingScanNodes = new Set();
-  let scanScheduled = false;
-
-  const shadowSheet = typeof CSSStyleSheet === "function" ? new CSSStyleSheet() : null;
-  const darkSchemeMedia = window.matchMedia("(prefers-color-scheme: dark)");
-
-  function getSiteKey() {
-    // 1. Try top-level window hostname directly (same-origin iframe or top frame)
+  const roots = new WeakSet();
+  const CAN_HOST = /-|^(article|aside|blockquote|body|div|footer|h[1-6]|header|main|nav|p|section|span)$/;
+  function shadowOf(el) {
+    if (!CAN_HOST.test(el.localName)) return null;
     try {
-      if (window.top && window.top.location) {
-        if (window.top.location.protocol === "file:") return "local-file";
-        if (window.top.location.hostname) {
-          return window.top.location.hostname.toLowerCase();
-        }
-      }
+      return chrome.dom.openOrClosedShadowRoot(el);
     } catch {
-      // Cross-origin iframe — fall through to ancestorOrigins.
+      return el.shadowRoot ?? null; // the built-in test page runs without chrome.dom
     }
+  }
 
-    // 2. Chromium ancestorOrigins gives the top-level origin for cross-origin iframes
-    try {
+  /** Cover every shadow root in this subtree right away, before it gets painted. */
+  function coverShadows(node) {
+    const walker = document.createTreeWalker(node, NodeFilter.SHOW_ELEMENT);
+    for (let el = node.nodeType === Node.ELEMENT_NODE ? node : walker.nextNode(); el; el = walker.nextNode()) {
+      const root = el instanceof HTMLElement ? shadowOf(el) : null;
+      if (!root || roots.has(root)) continue;
+      roots.add(root);
+      root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+      watch(root);
+      coverShadows(root);
+      inspectSoon(...root.children);
+    }
+  }
+
+  // shadow-main.js reports roots attached to elements that were already on the page.
+  // For an element inside a closed root the path ends at the outer host, so look in there again.
+  window.addEventListener("redact-shadow", (event) => {
+    const host = event.composedPath()[0];
+    if (!(host instanceof HTMLElement)) return;
+    const known = shadowOf(host);
+    coverShadows(known && roots.has(known) ? known : host);
+  }, true);
+
+  /* ---------------------------------------------------------------- Icons and code */
+
+  // An icon font draws "home" as a house, so those elements keep their font. Everything here errs on
+  // the side of covering: only a short plain word, in a font that is called an icon font, counts.
+  const PRIVATE_USE = /[\uE000-\uF8FF]/;
+  const ICON_FONT = /icon|symbol|awesome|glyph|remix|feather|lucide|phosphor|dingbat|webdings/i;
+  const ICON_NAME = /^[a-z0-9_ ]{1,40}$/;
+  const MONO_FONT = /\bmonospace\b|\bmono\b|consolas|menlo|monaco|courier|fira ?code|cascadia|inconsolata|iosevka/i;
+  // Editors re-render when an attribute changes inside them, and font.css knows them all by name
+  const EDITORS = `[contenteditable]:not([contenteditable="false"]), .monaco-editor, .cm-editor, .CodeMirror, .ace_editor, .xterm`;
+
+  // Rows in a list are styled alike, so elements with the same tags and classes all the way up share
+  // one lookup. Asking the browser for every element's font would double the time a big page takes.
+  const kindOf = new WeakMap(); // element -> its entry in kinds
+  const kinds = new Map(); // "parent entry, tag, class, style" -> { id, family }
+  function familyOf(el) {
+    const key = `${kindOf.get(el.parentElement)?.id ?? ""} ${el.localName} ${el.className} ${el.getAttribute("style") ?? ""}`;
+    let kind = kinds.get(key);
+    if (!kind) kinds.set(key, (kind = { id: kinds.size, family: getComputedStyle(el).fontFamily }));
+    kindOf.set(el, kind);
+    return kind.family;
+  }
+
+  function isIcon(el, family) {
+    if (el.childElementCount) return false;
+    const text = el.textContent.trim();
+    if (!text) return PRIVATE_USE.test(getComputedStyle(el, "::before").content + getComputedStyle(el, "::after").content);
+    if (text.length <= 4 && PRIVATE_USE.test(text)) return true;
+    return ICON_NAME.test(text) && ICON_FONT.test(family.split(",")[0]);
+  }
+
+  const seen = new WeakSet();
+  let waiting = new Set();
+
+  /** Once per frame: see which font the page itself gives its new elements. */
+  function inspect() {
+    const batch = [...waiting].filter((el) => el.isConnected && !seen.has(el) && !waiting.has(el.parentElement) && !el.closest(EDITORS));
+    waiting = new Set();
+    toneSoon();
+    if (!batch.length) return;
+
+    // font.css skips anything under a probe, so for a moment the page's own fonts show through.
+    // It is all undone before the browser can paint.
+    for (const el of batch) el.setAttribute("data-redact-probe", "");
+    const icons = [];
+    const mono = [];
+    for (const top of batch) {
+      const walker = document.createTreeWalker(top, NodeFilter.SHOW_ELEMENT, (el) => (seen.has(el) || el.matches(EDITORS) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT));
+      for (let el = top; el; el = walker.nextNode()) {
+        if (seen.has(el)) continue;
+        seen.add(el);
+        if (!(el instanceof HTMLElement)) continue;
+        const family = familyOf(el);
+        if (isIcon(el, family)) icons.push(el);
+        else if (MONO_FONT.test(family)) mono.push(el);
+      }
+    }
+    for (const el of batch) el.removeAttribute("data-redact-probe");
+    // While the page is still arriving, the parser can add a shadow root after it reported the element
+    if (document.readyState === "loading") batch.forEach(coverShadows);
+    for (const el of mono) el.setAttribute("data-redact-mono", "");
+    for (const el of icons) {
+      el.setAttribute("data-redact-icon", "");
+      iconWatch.observe(el, { attributes: true, attributeFilter: ["class", "style"], childList: true, characterData: true, subtree: true });
+    }
+  }
+
+  function inspectSoon(...elements) {
+    if (!waiting.size) requestAnimationFrame(inspect);
+    for (const el of elements) waiting.add(el);
+  }
+
+  // Frameworks reuse elements. When an icon turns into something else, it has to be covered again.
+  const iconWatch = new MutationObserver((records) => {
+    for (const { target } of records) {
+      const el = (target instanceof Element ? target : target.parentElement)?.closest("[data-redact-icon]");
+      if (!el) continue;
+      el.removeAttribute("data-redact-icon");
+      seen.delete(el);
+      inspectSoon(el);
+    }
+  });
+
+  const added = new MutationObserver((records) => {
+    const fresh = new Set();
+    for (const { target, addedNodes } of records) {
+      if (target === document && document.documentElement && document.documentElement !== html) {
+        html = document.documentElement; // document.write() started the page over
+        apply();
+      }
+      for (const node of addedNodes) if (node.nodeType === Node.ELEMENT_NODE) fresh.add(node);
+    }
+    for (const el of fresh) {
+      if (fresh.has(el.parentNode)) continue; // comes along with its parent
+      coverShadows(el);
+      inspectSoon(el);
+    }
+  });
+  const watch = (root) => added.observe(root, { childList: true, subtree: true });
+
+  /* ---------------------------------------------------------------- The "auto" palette */
+
+  let pixel;
+  /** Brightness from 0 to 255, or null if you can see through it. */
+  function brightness(color) {
+    let [r, g, b, a = 1] = color.startsWith("rgb") ? color.match(/[\d.]+/g).map(Number) : [];
+    if (r === undefined) {
+      // oklch(), color() and friends: let a canvas work it out
+      pixel ??= new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true });
+      pixel.clearRect(0, 0, 1, 1);
+      pixel.fillStyle = color;
+      pixel.fillRect(0, 0, 1, 1);
+      [r, g, b, a] = pixel.getImageData(0, 0, 1, 1).data;
+      a /= 255;
+    }
+    return a < 0.5 ? null : 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }
+
+  // Looking at the page forces a layout, so wait until the browser has just finished one
+  let toneTimer = 0;
+  function toneSoon(delay = 500) {
+    if (toneTimer && delay) return;
+    clearTimeout(toneTimer);
+    toneTimer = setTimeout(() => {
+      toneTimer = 0;
+      requestAnimationFrame(() => setTimeout(updateTone));
+    }, delay);
+  }
+
+  /** Is the page dark? Black bars on a black page hide the secret, but look like a hole in the text. */
+  function updateTone() {
+    if (settings.palette !== "auto" || !document.body) return;
+    let tone = getComputedStyle(html).colorScheme.includes("dark") && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    // The first solid background behind the middle of the window, or else the page's own
+    const layers = [];
+    for (let el = document.elementFromPoint(innerWidth / 2, innerHeight / 2); el; el = el.parentElement) layers.push(el);
+    for (const el of [...layers, document.body]) {
+      const light = brightness(getComputedStyle(el).backgroundColor);
+      if (light === null) continue;
+      tone = light < 128 ? "dark" : "light";
+      break;
+    }
+    if (html.getAttribute("data-redact-tone") !== tone) html.setAttribute("data-redact-tone", tone);
+  }
+
+  /* ---------------------------------------------------------------- Settings */
+
+  /** The site in the address bar, also from inside a frame. */
+  function siteKey() {
+    let url = location;
+    if (window !== window.top) {
       const origins = location.ancestorOrigins;
-      if (origins && origins.length > 0) {
-        const topOrigin = origins[origins.length - 1];
-        if (topOrigin && topOrigin !== "null") {
-          const url = new URL(topOrigin);
-          if (url.protocol === "file:") return "local-file";
-          if (url.hostname) return url.hostname.toLowerCase();
-        }
-      }
-    } catch {
-      // Ignore invalid origin strings.
+      if (origins.length) url = URL.parse(origins[origins.length - 1]) ?? location;
     }
-
-    // 3. Fallback to current frame location
-    if (location.protocol === "file:") return "local-file";
-    return (location.hostname || "").toLowerCase();
+    return url.protocol === "file:" ? "local-file" : url.hostname.toLowerCase();
   }
 
-  const SITE_KEY = getSiteKey();
-
-  function computePaletteName(palette) {
-    switch (palette) {
-      case "ink":
-        return "--redact-ink";
-      case "chalk":
-        return "--redact-chalk";
-      case "classified":
-        return "--redact-classified";
-      case "amber":
-        return "--redact-amber";
-      case "auto":
-      default:
-        return darkSchemeMedia.matches ? "--redact-chalk" : "--redact-ink";
-    }
+  function apply() {
+    active = settings.enabled !== false && !settings.disabledSites?.includes(siteKey()); // in doubt, cover
+    html.toggleAttribute("data-redact-off", !active);
+    html.toggleAttribute("data-redact-full", settings.fullBlackout);
+    html.toggleAttribute("data-redact-hatch", settings.hatchTape);
+    html.setAttribute("data-redact-scope", settings.scope);
+    html.setAttribute("data-redact-face", settings.face);
+    html.setAttribute("data-redact-palette", settings.palette);
+    if (settings.palette !== "auto") html.removeAttribute("data-redact-tone");
+    toneSoon(0);
+    updateSheet();
+    report();
   }
 
-  function computeFeatureString(s) {
-    const parts = ['"calt" 1'];
-    if (s.fullBlackout) parts.push('"ss01" 1');
-    if (s.hatchTape) parts.push('"ss02" 1');
-    return parts.join(", ");
+  /** The badge says ON only for a tab whose own content script says so. */
+  function report() {
+    if (window === window.top) chrome.runtime?.sendMessage?.({ type: "redact:state", active })?.catch(() => {});
   }
 
-  function buildShadowCss(active, s) {
-    if (!active) return "";
-
-    const paletteIdent = computePaletteName(s.palette);
-    const features = computeFeatureString(s);
-
-    const palettesCss = `
-@font-palette-values --redact-ink { font-family: "Redact Mono"; base-palette: 0; }
-@font-palette-values --redact-chalk { font-family: "Redact Mono"; base-palette: 1; }
-@font-palette-values --redact-classified { font-family: "Redact Mono"; base-palette: 2; }
-@font-palette-values --redact-amber { font-family: "Redact Mono"; base-palette: 3; }
-`;
-
-    if (s.scope === "code") {
-      return `${palettesCss}
-:is(
-  code, code *, pre, pre *, kbd, samp, tt, var,
-  textarea,
-  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="button"]):not([type="submit"]):not([type="reset"]),
-  [contenteditable], [contenteditable] *,
-  .monaco-editor, .monaco-editor *,
-  .ace_editor, .ace_editor *,
-  .xterm, .xterm *,
-  .cm-editor, .cm-editor *,
-  .CodeMirror, .CodeMirror *,
-  [data-redact-mono], [data-redact-mono] *
-):not(#_):not(#_):not(#_):not([data-redact-icon]):not(.codicon):not(.fa):not(.fas):not(.far):not(.fab):not(.material-icons):not(.material-symbols-outlined):not(svg):not(svg *) {
-  font-family: "Redact Mono", monospace !important;
-  font-variant-ligatures: contextual !important;
-  font-feature-settings: ${features} !important;
-  font-palette: ${paletteIdent} !important;
-}`;
+  chrome.runtime?.onMessage?.addListener((message, _sender, reply) => {
+    if (message?.type === "redact:ask" && window === window.top) reply({ active });
+  });
+  chrome.storage.local.get(settings).then((stored) => {
+    Object.assign(settings, stored);
+    apply();
+  });
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== "local") return;
+    for (const [key, { newValue }] of Object.entries(changes)) {
+      if (key in settings) settings[key] = newValue ?? globalThis.REDACT_DEFAULTS[key];
     }
+    apply();
+  });
 
-    return `${palettesCss}
-:host,
-*:not(#_):not(#_):not(#_):not([data-redact-icon]):not(.katex):not(.katex *):not(.MathJax):not(.MathJax *):not(mjx-container):not(mjx-container *):not(svg):not(svg *):not(math):not(math *):not(.fa):not(.fas):not(.far):not(.fab):not(.fal):not(.fad):not(.fa-solid):not(.fa-regular):not(.fa-brands):not(.material-icons):not(.material-icons-outlined):not(.material-icons-round):not(.material-icons-sharp):not(.material-symbols-outlined):not(.material-symbols-rounded):not(.material-symbols-sharp):not(.codicon):not(.glyphicon):not(.icomoon) {
-  font-family: "Redact Mono", monospace !important;
-  font-variant-ligatures: contextual !important;
-  font-feature-settings: ${features} !important;
-  font-palette: ${paletteIdent} !important;
-}`;
-  }
-
-  function updateShadowSheet() {
-    if (!shadowSheet) return;
-    try {
-      shadowSheet.replaceSync(buildShadowCss(isActive, settings));
-    } catch {
-      // Ignore if stylesheet cannot be updated.
-    }
-  }
-
-  function reportTopFrameState() {
-    if (window !== window.top) return;
-    if (lastReportedActive === isActive) return;
-    lastReportedActive = isActive;
-    try {
-      chrome.runtime.sendMessage({ type: "redact:state", active: isActive }).catch(() => {});
-    } catch {
-      // Extension context may be invalidated on reload.
-    }
-  }
-
-  function applyHtmlAttributes() {
-    const html = document.documentElement;
-    if (!html) return;
-
-    const disabledSites = Array.isArray(settings.disabledSites) ? settings.disabledSites : [];
-    const sitePaused = SITE_KEY !== "" && disabledSites.includes(SITE_KEY);
-    const prevScope = html.getAttribute("data-redact-scope") || "all";
-    isActive = Boolean(settings.enabled) && !sitePaused;
-
-    if (isActive) {
-      html.removeAttribute("data-redact-off");
-    } else {
-      html.setAttribute("data-redact-off", "1");
-    }
-
-    if (settings.scope === "code") {
-      html.setAttribute("data-redact-scope", "code");
-    } else {
-      html.removeAttribute("data-redact-scope");
-    }
-
-    html.setAttribute("data-redact-palette", settings.palette || "auto");
-
-    if (settings.fullBlackout) {
-      html.setAttribute("data-redact-full", "1");
-    } else {
-      html.removeAttribute("data-redact-full");
-    }
-
-    if (settings.hatchTape) {
-      html.setAttribute("data-redact-hatch", "1");
-    } else {
-      html.removeAttribute("data-redact-hatch");
-    }
-
-    updateShadowSheet();
-    reportTopFrameState();
-
-    // When switching into "code" scope, re-scan for computed-monospace elements
-    // now that non-code elements have returned to their original page font-family.
-    if (isActive && settings.scope === "code" && prevScope !== "code" && document.body) {
-      rescanMonospace(document.body);
-    }
-  }
-
-  function getShadowRoot(el) {
-    if (!el || el.nodeType !== 1) return null;
-    try {
-      if (typeof chrome !== "undefined" && chrome.dom && chrome.dom.openOrClosedShadowRoot) {
-        return chrome.dom.openOrClosedShadowRoot(el);
-      }
-      return el.shadowRoot || null;
-    } catch {
-      return el.shadowRoot || null;
-    }
-  }
-
-  function attachToShadowRoot(root) {
-    if (!root || patchedRoots.has(root)) return;
-    patchedRoots.add(root);
-
-    if (shadowSheet && Array.isArray(root.adoptedStyleSheets)) {
-      try {
-        if (!root.adoptedStyleSheets.includes(shadowSheet)) {
-          root.adoptedStyleSheets = [...root.adoptedStyleSheets, shadowSheet];
-        }
-      } catch {
-        // Fallback if adoptedStyleSheets is frozen in an exotic environment.
-      }
-    }
-
-    observeRoot(root);
-    enqueueScan(root);
-  }
-
-  function isIconElement(el, cs) {
-    if (el.hasAttribute("data-redact-icon")) return true;
-
-    const ff = cs.fontFamily || "";
-    if (ff && !ff.includes("Redact Mono") && ICON_FONT_RE.test(ff)) {
-      return true;
-    }
-
-    // Check pseudo-elements (icon fonts very commonly render glyphs via ::before / ::after)
-    for (const pseudo of ["::before", "::after"]) {
-      const pcs = getComputedStyle(el, pseudo);
-      const content = pcs.content;
-      if (content && content !== "none" && content !== '""' && content !== "normal") {
-        if (PUA_RE.test(content)) return true;
-        if (pcs.fontFamily && ICON_FONT_RE.test(pcs.fontFamily)) return true;
-      }
-    }
-
-    // Check short leaf elements containing Private Use Area glyphs directly
-    if (el.childElementCount === 0) {
-      const text = el.textContent;
-      if (text && text.length <= 4 && PUA_RE.test(text)) {
-        return true;
-      }
-    }
-
-    return false;
-  }
-
-  function inspectElement(el, forceMonoCheck) {
-    if (!el || el.nodeType !== 1) return;
-    if (SKIP_TAGS.has(el.tagName)) return;
-
-    const sr = getShadowRoot(el);
-    if (sr) attachToShadowRoot(sr);
-
-    if (!forceMonoCheck && scannedElements.has(el)) return;
-    scannedElements.add(el);
-
-    let cs;
-    try {
-      cs = getComputedStyle(el);
-    } catch {
-      return;
-    }
-
-    if (isIconElement(el, cs)) {
-      el.setAttribute("data-redact-icon", "1");
-      return;
-    }
-
-    // Detect computed-monospace elements so "code" scope catches Tailwind `font-mono`,
-    // dashboard env rows, API key tables, and custom code blocks automatically.
-    const ff = cs.fontFamily || "";
-    if (ff && !ff.includes("Redact Mono") && MONO_FONT_RE.test(ff)) {
-      el.setAttribute("data-redact-mono", "1");
-    }
-  }
-
-  function scanSubtree(root, forceMonoCheck = false) {
-    if (!root) return;
-    if (root.nodeType === 1) {
-      inspectElement(root, forceMonoCheck);
-    }
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
-    let node = walker.nextNode();
-    let count = 0;
-    while (node) {
-      inspectElement(node, forceMonoCheck);
-      node = walker.nextNode();
-      // Keep single microtask bursts bounded on huge DOMs
-      if (++count > 4000) break;
-    }
-  }
-
-  function rescanMonospace(root) {
-    queueMicrotask(() => {
-      scanSubtree(root, true);
-    });
-  }
-
-  function flushPendingScans() {
-    scanScheduled = false;
-    const nodes = Array.from(pendingScanNodes);
-    pendingScanNodes.clear();
-    for (const node of nodes) {
-      if (node.isConnected || node instanceof ShadowRoot) {
-        scanSubtree(node, false);
-      }
-    }
-  }
-
-  function enqueueScan(node) {
-    if (!node) return;
-    pendingScanNodes.add(node);
-    if (!scanScheduled) {
-      scanScheduled = true;
-      queueMicrotask(flushPendingScans);
-    }
-  }
-
-  function observeRoot(root) {
-    if (!root || observedRoots.has(root)) return;
-    observedRoots.add(root);
-
-    const mo = new MutationObserver((mutations) => {
-      for (const m of mutations) {
-        for (const added of m.addedNodes) {
-          if (added.nodeType === 1) {
-            enqueueScan(added);
-          }
-        }
-      }
-    });
-
-    try {
-      mo.observe(root, { childList: true, subtree: true });
-    } catch {
-      // Ignore if root cannot be observed.
-    }
-  }
-
-  // Listen for attachShadow events dispatched from shadow-main.js (MAIN world)
-  window.addEventListener(
-    SHADOW_EVENT,
-    (ev) => {
-      const path = typeof ev.composedPath === "function" ? ev.composedPath() : [];
-      const host = path[0] || ev.target;
-      const sr = getShadowRoot(host);
-      if (sr) attachToShadowRoot(sr);
-    },
-    true
-  );
-
-  // Sync live OS dark/light changes for "auto" palette in Shadow DOM
-  if (typeof darkSchemeMedia.addEventListener === "function") {
-    darkSchemeMedia.addEventListener("change", () => {
-      if (settings.palette === "auto") {
-        updateShadowSheet();
-      }
-    });
-  }
-
-  // Initial load from storage (runs ASAP at document_start)
-  if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
-    chrome.storage.local.get(Object.keys(DEFAULTS), (stored) => {
-      settings = {
-        ...DEFAULTS,
-        ...(stored || {}),
-        disabledSites: Array.isArray(stored?.disabledSites) ? stored.disabledSites : []
-      };
-      applyHtmlAttributes();
-    });
-
-    chrome.storage.onChanged.addListener((changes, areaName) => {
-      if (areaName !== "local") return;
-      for (const [k, { newValue }] of Object.entries(changes)) {
-        if (k in DEFAULTS) {
-          settings[k] = newValue === undefined ? DEFAULTS[k] : newValue;
-        }
-      }
-      if (!Array.isArray(settings.disabledSites)) {
-        settings.disabledSites = [];
-      }
-      applyHtmlAttributes();
-    });
-  } else {
-    applyHtmlAttributes();
-  }
-
-  function initDomObservers() {
-    if (document.documentElement) {
-      applyHtmlAttributes();
-      observeRoot(document.documentElement);
-      enqueueScan(document.documentElement);
-    }
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initDomObservers, { once: true });
-  } else {
-    initDomObservers();
-  }
+  updateSheet();
+  coverShadows(html);
+  inspectSoon(html);
+  watch(document);
+  addEventListener("load", () => toneSoon(0));
+  addEventListener("pageshow", (event) => event.persisted && report()); // back from the back/forward cache
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => toneSoon(0));
+  // Theme switches usually flip a class or a style on <html> or <body>
+  const theme = new MutationObserver(() => toneSoon(0));
+  const themeAttributes = { attributes: true, attributeFilter: ["class", "style", "data-theme", "data-color-mode", "data-bs-theme"] };
+  theme.observe(html, themeAttributes);
+  document.addEventListener("DOMContentLoaded", () => {
+    coverShadows(html);
+    toneSoon(0);
+    theme.observe(document.body, themeAttributes);
+  });
 })();

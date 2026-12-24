@@ -3,13 +3,29 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Redact Mono Everywhere — Live Smoke Test</title>
+  <title>Redact Mono Everywhere: test page</title>
   <link rel="stylesheet" href="font.css" />
   <style>
     @font-face {
       font-family: "Redact Mono";
       src: url("fonts/RedactMono-Regular.woff2") format("woff2");
-      font-display: swap;
+      font-display: block;
+      unicode-range: U+0-DFFF, U+F900-1F2FF;
+    }
+
+    @font-face {
+      font-family: "Redact Sans";
+      src: url("fonts/RedactSans-Regular.woff2") format("woff2");
+      font-weight: 400;
+      font-display: block;
+      unicode-range: U+0-DFFF, U+F900-1F2FF;
+    }
+
+    @font-face {
+      font-family: "Redact Sans";
+      src: url("fonts/RedactSans-Bold.woff2") format("woff2");
+      font-weight: 700;
+      font-display: block;
       unicode-range: U+0-DFFF, U+F900-1F2FF;
     }
 
@@ -166,12 +182,11 @@
 <body>
   <div class="wrap">
     <header>
-      <div class="eyebrow">Classified Smoke Test // Zero DOM Mutation</div>
+      <div class="eyebrow">Test page</div>
       <h1>Redact Mono Everywhere</h1>
       <p class="subtitle">
-        Press <strong>Alt+Shift+R</strong> or open the extension popup to toggle Whole Page vs Code &amp; Inputs,
-        switch palettes (Auto / Ink / Chalk / Classified Red / Stealth Amber), and test <code>ss01</code> Total Blackout + <code>ss02</code> Hatch Tape.
-        All sample secrets below are 100% synthetic dummy values.
+        Press <strong>Alt+Shift+R</strong>, or open the popup and try every switch. This page follows along.
+        Text should be in Redact Sans or Redact Mono, whichever you picked. Code is always in Mono. Every secret here is made up.
       </p>
     </header>
 
@@ -183,6 +198,8 @@ STRIPE_SECRET=sk_test_demo9xK2mPq8vL4n
 GITHUB_TOKEN=ghp_7xK9mPq2vL4nR8tW3yZ1aB5cD8eF0gH2
 AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE
 DATABASE_URL=postgres://admin:s3cr3tP4ss@db.prod.internal:5432/app
+MNEMONIC="abandon ability able about above absent absorb abstract"
+SMTP_PASS=trueblood99
 JWT_SAMPLE=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c</pre>
       </section>
 
@@ -197,16 +214,16 @@ PROD_HOST=192.168.1.42</pre>
       </section>
 
       <section class="card prose">
-        <h2>3. Body Prose (Tests Whole Page vs Code Scope)</h2>
+        <h2>3. Ordinary Text</h2>
         <p>
-          In <strong>Whole Page</strong> mode, secrets inside normal paragraphs like
-          founder@startup.io, 192.168.1.42, or sk-proj-9xK2mPq8vL4nR7tW3yZ1aB5c are redacted.
+          With <strong>Whole Page</strong>, secrets in a sentence are covered:
+          founder@startup.io, 192.168.1.42 or sk-proj-9xK2mPq8vL4nR7tW3yZ1aB5c.
         </p>
         <p>
-          In <strong>Code &amp; Inputs</strong> mode, this paragraph keeps its normal sans-serif typography,
-          while code blocks, inputs, and computed-monospace boxes below stay redacted.
+          With <strong>Code &amp; Inputs</strong>, this paragraph keeps the page's own font,
+          and code, inputs and the monospace box below stay covered.
         </p>
-        <div class="mono-box">Computed monospace div: whsec_8xK2mPq9vL4nR7tW3yZ1aB5c</div>
+        <div class="mono-box">A plain div in a monospace font: whsec_8xK2mPq9vL4nR7tW3yZ1aB5c</div>
       </section>
 
       <section class="card">
@@ -223,11 +240,11 @@ SMTP_USER=ops@example.com</textarea>
         <h2>5. Open &amp; Closed Shadow DOM</h2>
         <div id="open-shadow-host"></div>
         <div id="closed-shadow-host" style="margin-top: 10px;"></div>
-        <p class="note">Verifies <code>shadow-main.js</code> + <code>adoptedStyleSheets</code> penetration.</p>
+        <p class="note">Both keys should be covered, also inside the closed one.</p>
       </section>
 
       <section class="card">
-        <h2>6. Negative Controls &amp; Icon Guard</h2>
+        <h2>6. Nothing to Cover Here</h2>
         <pre>const mask = 0xdeadbeef;
 const ver = "v1.2.3";
 const oid = "1.2.3.4.5";
@@ -236,7 +253,7 @@ const app = "task-runner / flask-app";
 const cfg = { AUTH: false, TOKEN_EXPIRY: 3600 };</pre>
         <div class="icon-row" style="margin-top: 12px;">
           <span class="fake-icon" id="icon-check" title="Simulated PUA icon font"></span>
-          <span class="note" style="margin: 0;">Icon element carries PUA <code>\e001</code> &amp; <code>Font Awesome</code> — should be stamped <code>data-redact-icon="1"</code> and skipped.</span>
+          <span class="note" style="margin: 0;">An icon font. It should keep its own font and get the attribute <code>data-redact-icon</code>.</span>
         </div>
       </section>
     </div>

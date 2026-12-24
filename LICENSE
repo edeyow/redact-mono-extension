@@ -21,5 +21,5 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ---
-Note: The bundled Redact Mono font in fonts/RedactMono-Regular.woff2 is
+Note: The bundled Redact Mono and Redact Sans fonts in fonts/ are
 licensed separately under the SIL Open Font License, Version 1.1 (see fonts/OFL.txt).

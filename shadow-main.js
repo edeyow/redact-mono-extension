@@ -6,7 +6,7 @@
   if (window[GUARD]) return;
   window[GUARD] = true;
 
-  const EVENT_NAME = "__redact_mono_shadow__";
+  const EVENT_NAME = "redact-shadow";
   const origAttachShadow = Element.prototype.attachShadow;
   if (typeof origAttachShadow !== "function") return;
 
