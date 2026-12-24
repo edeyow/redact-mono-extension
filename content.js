@@ -145,7 +145,9 @@
         const style = getComputedStyle(el);
         const family = style.fontFamily;
         const icon = isIcon(el, family);
-        const mono = !icon && MONO_FONT.test(family);
+        // With Mono for all text, new elements inherit it from us. Then it takes real code around them to be code.
+        const inherited = settings.face === "mono" && !inShadow && family.startsWith('"Redact Mono"');
+        const mono = !icon && (inherited ? Boolean(el.parentElement?.closest(CODE)) : MONO_FONT.test(family));
         if (icon !== el.hasAttribute("data-redact-icon") || mono !== el.hasAttribute("data-redact-mono")) marks.push({ el, icon, mono });
         if (inShadow || insists(el)) contested.push({ el, style });
       }
@@ -199,7 +201,7 @@
     for (const { type, target, addedNodes } of records) {
       if (type === "attributes") {
         // Pages change styles all the time. Few insist on a font, and even fewer on another one than last time.
-        if (active && insists(target) && fontStyle(target) !== fontStyles.get(target)) inspectAgain(target);
+        if (active && insists(target) && fontStyle(target) !== fontStyles.get(target) && !target.closest(EDITORS)) inspectAgain(target);
         continue;
       }
       if (target === document && document.documentElement && document.documentElement !== html) {
