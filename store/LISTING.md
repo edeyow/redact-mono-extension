@@ -28,7 +28,7 @@ A red ON badge tells you it's working on this tab. No badge means it isn't.
 WHAT IT CAN'T COVER
 • A key that wraps onto a second line. Chrome draws each line on its own, so the rest of the key shows, and sometimes all of it. Widen the window until it fits on one line before you share.
 • A password that isn't one piece of text with its name, like a plain password behind a bold "Password:", or one in the table cell or field next to its label.
-• Keys that a page shows in capitals with CSS.
+• Keys that a page shows in capitals, and anything in small caps, in a first line with its own font or right behind an enlarged first letter.
 • Other alphabets and emoji in a password. Accents are fine.
 • Keys on several lines, like an SSH key or a .pem file.
 • Text in a few web components, widgets and charts, and formatted text inside an editor, if it insists on its own font.

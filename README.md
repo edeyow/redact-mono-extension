@@ -37,10 +37,10 @@ It changes how text is drawn. Anything that isn't ordinary text on a web page st
 
 - **A key that wraps onto a second line. This is the one to watch for.** Chrome draws every line on its own, so the font loses track of the key. The rest of it shows, and with a key that has hyphens, like `sk-proj-…`, often all of it. Long keys in a chat or a narrow column wrap all the time. Before you share, widen the window or zoom out until the key fits on one line.
 - **A name and a value that aren't one piece of text.** Chrome draws a bold *Password:* apart from a plain `hunter2`, and a label apart from the table cell, field or chip next to it. Then only secrets with a shape of their own are covered, like `sk-…` or an email. Bold and italics inside a code block are fine, because the extension evens them out.
-- **Keys that a page shows in capitals.** CSS can turn `sk-` into `SK-` or `Sk-` (`text-transform`), and the font goes by the exact letters. Passwords with a name in front, emails and cards still work.
+- **Text that a page redraws with CSS.** In capitals, `sk-` turns into `SK-`, and the font goes by the exact letters. Passwords with a name in front, emails and cards still work there. Nothing works in small caps, in a first line with its own font, or right behind an enlarged first letter: Chrome draws those in pieces.
 - **Other alphabets and emoji in a password.** Chrome draws them separately, so they stay readable, and so does what comes after. Accents like é are fine.
 - **Keys on several lines,** like an SSH key or a `.pem` file. The font sees one line at a time.
-- **Text in a few web components and widgets,** like the headings in some component libraries. They can force a font on their text in ways the extension can't overrule or notice.
+- **Text in a few web components and widgets,** like the headings in some component libraries, or anything with `all: initial !important`. They can force a font on their text in ways the extension can't overrule or notice.
 - **Formatted text in an editor,** like a quoted email in your reply, if it insists on its own font with `!important`. The extension changes nothing in there, because that would end up in what you send.
 - **Text painted on a canvas:** Google Docs and Sheets, Figma, and the terminal in VS Code for the Web.
 - **Images, videos and PDFs,** and the text in charts that bring their own font.

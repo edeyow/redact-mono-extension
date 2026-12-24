@@ -54,8 +54,8 @@ const PAGES = {
 // With Total Blackout on
 const card = `4242-4242-4242-${S("4242")}`;
 const BLACKOUT = {
-  "the last four digits of a card": page(`<p>${card}</p>`),
-  "the same, where the page insists on its own font features": page(`<p style='font-feature-settings: "calt" 1 !important'>${card}</p><p id="a">${card}</p><script>setTimeout(() => a.style.setProperty("font-feature-settings", '"calt" 1, "ss01" 0', "important"), 300)</script>`),
+  "Total Blackout: the last four digits of a card": page(`<p>${card}</p>`),
+  "Total Blackout: the same, where the page insists on its own font features": page(`<p style='font-feature-settings: "calt" 1 !important'>${card}</p><p id="a">${card}</p><script>setTimeout(() => a.style.setProperty("font-feature-settings", '"calt" 1, "ss01" 0', "important"), 300)</script>`),
 };
 const LIMITS = {
   "a bold name in front of a plain value": page(`<p><b>Password:</b> ${S("hunter2hunter2")}</p>`),
@@ -65,6 +65,10 @@ const LIMITS = {
   "text in a slot, in a font the component forces on it": page(`<x-card><p>${token}</p></x-card><script>setTimeout(() => { const own = new CSSStyleSheet(); own.replaceSync("@layer own { ::slotted(p) { font-family: Arial !important } }"); customElements.define("x-card", class extends HTMLElement { connectedCallback() { const root = this.attachShadow({ mode: "open" }); root.adoptedStyleSheets = [own]; setTimeout(() => (root.innerHTML = "<slot></slot>"), 100); } }); }, 200)</script>`),
   "a component that puts other styles first later": page(`<x-late></x-late><script>customElements.define("x-late", class extends HTMLElement { connectedCallback() { const root = this.attachShadow({ mode: "open" }); root.innerHTML = '${component}'; const own = new CSSStyleSheet(); own.replaceSync("@layer own { p { font-family: Arial !important } }"); setTimeout(() => root.adoptedStyleSheets.unshift(own), 300); } })</script>`),
   "text in an editor that insists on its own font": page(`<div contenteditable="true"><p style="font-family: Arial !important">${token}</p></div>`),
+  "an element that resets everything": page(`<p style="all: initial !important; color: #f00 !important">${token}</p>`),
+  "a key in small caps": page(`<p style="font-variant: small-caps">${token}</p>`),
+  "a first line in its own font": page(`<style>p::first-line { font-family: Arial }</style><p>${token}</p>`),
+  "a key behind an enlarged first letter": page(`<style>p::first-letter { font-size: 24px }</style><p>${token}</p>`),
   "a key in CSS capitals": page(`<p style="text-transform: uppercase">${key}</p>`),
   "another alphabet in a password": page(`<p>PASSWORD="${S("пароль 123")}"</p>`),
   "text on a canvas": page(`<canvas id="c" class="s" width="400" height="30"></canvas><script>const x = c.getContext("2d"); x.fillStyle = "#f00"; x.font = "16px Arial"; x.fillText("a secret", 4, 20)</script>`),
@@ -125,21 +129,15 @@ async function readable(name) {
 
 let failed = 0;
 for (const face of ["sans", "mono"]) {
-  await worker.evaluate((settings) => chrome.storage.local.set(settings), { face });
-  const results = await Promise.all(Object.keys(PAGES).map(async (name) => [name, await readable(name)]));
-  for (const [name, red] of results) {
-    if (red > 12) failed += 1;
-    console.log(`${red > 12 ? "READABLE" : "covered "}  ${face}  ${name}`);
+  for (const [pages, fullBlackout] of [[BLACKOUT, true], [PAGES, false]]) {
+    await worker.evaluate((settings) => chrome.storage.local.set(settings), { face, fullBlackout });
+    const results = await Promise.all(Object.keys(pages).map(async (name) => [name, await readable(name)]));
+    for (const [name, red] of results) {
+      if (red > 12) failed += 1;
+      console.log(`${red > 12 ? "READABLE" : "covered "}  ${face}  ${name}`);
+    }
   }
 }
-await worker.evaluate(() => chrome.storage.local.set({ fullBlackout: true }));
-for (const name of Object.keys(BLACKOUT)) {
-  const red = await readable(name);
-  if (red > 12) failed += 1;
-  console.log(`${red > 12 ? "READABLE" : "covered "}  Total Blackout  ${name}`);
-}
-await worker.evaluate(() => chrome.storage.local.set({ fullBlackout: false }));
-
 // A fresh install is on. The shortcut switches it off and on again, and the badge says so each time.
 const tab = await browser.newPage();
 await tab.goto(`http://127.0.0.1:${server.address().port}/${encodeURIComponent("a sentence")}`);
