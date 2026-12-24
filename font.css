@@ -66,6 +66,9 @@ html[data-redact-palette="amber"] { --redact-palette: --redact-amber; }
 /* Set wherever the rules below apply. inspect() in content.js needs them for the few elements that beat the rules. */
 @property --redact-own { syntax: "*"; inherits: false; }
 @property --redact-own-features { syntax: "*"; inherits: false; }
+@property --redact-own-palette { syntax: "*"; inherits: false; }
+@property --redact-own-weight { syntax: "*"; inherits: false; }
+@property --redact-own-style { syntax: "*"; inherits: false; }
 
 /* 1. Text: the whole page, or with the "code" scope only the fields you type in. The :not() list is icons and formulas. */
 @layer redact-text {
@@ -85,6 +88,7 @@ html[data-redact-palette="amber"] { --redact-palette: --redact-amber; }
     ) {
       --redact-own: var(--redact-face) !important;
       --redact-own-features: var(--redact-features) !important;
+      --redact-own-palette: var(--redact-palette) !important;
       font-family: var(--redact-face) !important;
       font-feature-settings: var(--redact-features) !important; /* "calt" 1, or letter-spacing switches the redaction off */
       font-palette: var(--redact-palette) !important;
@@ -110,6 +114,9 @@ html[data-redact-palette="amber"] { --redact-palette: --redact-amber; }
     ) {
       --redact-own: "Redact Mono", monospace !important;
       --redact-own-features: var(--redact-features) !important;
+      --redact-own-palette: var(--redact-palette) !important;
+      --redact-own-weight: 400 !important;
+      --redact-own-style: normal !important;
       font-family: "Redact Mono", monospace !important;
       font-weight: 400 !important; /* a bold name in front of a plain value would be drawn apart from it */
       font-style: normal !important;

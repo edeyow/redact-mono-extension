@@ -36,14 +36,14 @@ A red **ON** badge means it's working on this tab. No badge means it isn't.
 It changes how text is drawn. Anything that isn't ordinary text on a web page stays readable:
 
 - **A key that wraps onto a second line. This is the one to watch for.** Chrome draws every line on its own, so the font loses track of the key. The rest of it shows, and with a key that has hyphens, like `sk-proj-…`, often all of it. Long keys in a chat or a narrow column wrap all the time. Before you share, widen the window or zoom out until the key fits on one line.
-- **A name and a value in different styles,** like a bold *Password:* in front of a plain `hunter2`, or in front of `hunter2` set as code. Chrome draws those apart too. Inside code blocks it works, because the extension evens out bold and italics there.
+- **A name and a value that aren't one piece of text.** Chrome draws a bold *Password:* apart from a plain `hunter2`, and a label apart from the table cell, field or chip next to it. Then only secrets with a shape of their own are covered, like `sk-…` or an email. Bold and italics inside a code block are fine, because the extension evens them out.
 - **Keys that a page shows in capitals.** CSS can turn `sk-` into `SK-` or `Sk-` (`text-transform`), and the font goes by the exact letters. Passwords with a name in front, emails and cards still work.
 - **Other alphabets and emoji in a password.** Chrome draws them separately, so they stay readable, and so does what comes after. Accents like é are fine.
 - **Keys on several lines,** like an SSH key or a `.pem` file. The font sees one line at a time.
-- **Text in a few web components,** like the headings in some component libraries. A component can force a font on its text in ways nothing outside can overrule or notice.
+- **Text in a few web components and widgets,** like the headings in some component libraries. They can force a font on their text in ways the extension can't overrule or notice.
 - **Formatted text in an editor,** like a quoted email in your reply, if it insists on its own font with `!important`. The extension changes nothing in there, because that would end up in what you send.
 - **Text painted on a canvas:** Google Docs and Sheets, Figma, and the terminal in VS Code for the Web.
-- **Images, videos and PDFs.**
+- **Images, videos and PDFs,** and the text in charts that bring their own font.
 - **Places extensions can't enter:** Chrome's own pages and the Chrome Web Store. Incognito windows and files from your disk only work once you allow them in the extension's details.
 - **Everything outside the page:** the address bar, autofill suggestions, tab titles, notifications, other apps, DevTools.
 - **Symbols in a password without quotes.** The bar stops at the first space, quote, bracket, comma, semicolon, `|` or `\`, so `password: ab(cd)` shows `(cd)`. In quotes they're covered, unless the password starts with a space, another quote, or punctuation like a dot or a closing bracket.

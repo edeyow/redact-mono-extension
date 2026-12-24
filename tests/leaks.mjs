@@ -37,10 +37,11 @@ const PAGES = {
   "a component that brings its own styles, like Lit does": page(`<script>const [plain, theme] = ["p { font-family: Arial }", "@layer own { p { font-family: Arial !important } }"].map((css) => { const own = new CSSStyleSheet(); own.replaceSync("* { color: #f00 }" + css); return own; }); customElements.define("x-key", class extends HTMLElement { connectedCallback() { const root = this.attachShadow({ mode: "open" }); root.adoptedStyleSheets = [plain]; queueMicrotask(() => (root.innerHTML = '<p>${token}</p>')); if (this.id) setTimeout(() => (root.adoptedStyleSheets = [theme]), 300); } })</script><x-key></x-key><x-key id="themed"></x-key>`),
   "text that arrives while its surroundings change": page(`<div id="a"><b></b></div><div id="z"></div><div id="h"></div><script>const root = (window.closed_ = h.attachShadow({ mode: "closed" })); root.innerHTML = "<style>@layer own { p { font-family: Arial !important } }</style><div></div>"; setTimeout(() => { a.insertAdjacentHTML("beforeend", '<p style="font-family: Arial !important">${token}</p>'); z.append(a); root.querySelector("div").innerHTML = '<p>${token}</p>'; root.adoptedStyleSheets = [...root.adoptedStyleSheets]; }, 300)</script>`),
   "styles a page insists on, set later": page(`<p id="a">${token}</p><p id="b">${token}</p><script>setTimeout(() => { a.style.setProperty("font-family", "Arial", "important"); b.style.setProperty("font-feature-settings", '"calt" 0', "important"); }, 300)</script>`),
+  "a parent whose font changes later": page(`<p id="a">PASSWORD=<i style="font-style: normal">hunt${S("er2hunter2")}</i></p><p id="b" style="font-family: monospace">PASSWORD=<span>hunt${S("er2hunter2")}</span></p><script>setTimeout(() => { a.style.setProperty("font-family", "monospace", "important"); b.style.setProperty("font-family", "Arial", "important"); }, 300)</script>`),
   "a quoted password with accents and brackets": page(`<p>PASSWORD="${S("(café) d'or – 50€")}"</p>`),
-  "page styles marked !important": page(`<style>@layer page { p { font-family: Arial !important } }</style><p>${token}</p><p>${"gh"}p_<span class="s" style="font-family: Arial !important">7xK9mPq2vL4nR8tW3yZ1</span></p>`),
+  "page styles marked !important": page(`<style>@layer page { p { font-family: Arial !important } }</style><p>${token}</p><p style='font-feature-settings: "calt", "tnum" !important; font-palette: normal !important'>${token}</p><p>${"gh"}p_<span class="s" style="font-family: Arial !important">7xK9mPq2vL4nR8tW3yZ1</span></p>`),
   "break points inside a long word, like Gmail adds": page(`<p>${"gh"}p_${S("7xK9mPq2vL4n")}<wbr>${S("R8tW3yZ1aB5c")}</p>`),
-  "a bold key name in a code block": page(`<pre><b>"password"</b>: ${S('"hunter2hunter2"')}</pre>`),
+  "a bold key name in a code block": page(`<pre><b>"password"</b>: "${S("hunter2hunter2")}"\n<b style="font-weight: 700 !important">"password"</b>: "${S("hunter2hunter2")}"</pre>`),
   "monospace set by an id": page(`<style>#log { font-family: monospace }</style><div>words</div><div id="log">${token}</div>`),
   "the end of a 12,000-element page": page(`<div style="height: 60px; overflow: hidden">${"<i>x</i>".repeat(12000)}</div><div><template shadowrootmode="open">${component}</template></div>`),
   "an icon that turned into text": page(`<style>@font-face { font-family: "My Icons"; src: local("Arial") } b { font-family: "My Icons" }</style><b id="b">home</b><script>setTimeout(() => (b.innerHTML = '${S("sam@acme.dev")}'), 300)</script>`),
@@ -50,8 +51,16 @@ const PAGES = {
   "a frame from another site": page(`<iframe width="500" height="60" src="http://localhost:PORT/${encodeURIComponent("a sentence")}"></iframe>`),
   "a page that blocks other fonts": page(`<p>${key}</p>`),
 };
+// With Total Blackout on
+const card = `4242-4242-4242-${S("4242")}`;
+const BLACKOUT = {
+  "the last four digits of a card": page(`<p>${card}</p>`),
+  "the same, where the page insists on its own font features": page(`<p style='font-feature-settings: "calt" 1 !important'>${card}</p><p id="a">${card}</p><script>setTimeout(() => a.style.setProperty("font-feature-settings", '"calt" 1, "ss01" 0', "important"), 300)</script>`),
+};
 const LIMITS = {
   "a bold name in front of a plain value": page(`<p><b>Password:</b> ${S("hunter2hunter2")}</p>`),
+  "a password in the next table cell": page(`<table><td>Password:</td><td>${S("hunter2hunter2")}</td></table>`),
+  "a password in a field, next to its label": page(`<label>Password: <input value="a-hunter2hunter2hunter2" size="40"></label>`),
   "a key that wraps": page(`<p style="width: 170px; overflow-wrap: anywhere">${token}</p>`),
   "text in a slot, in a font the component forces on it": page(`<x-card><p>${token}</p></x-card><script>setTimeout(() => { const own = new CSSStyleSheet(); own.replaceSync("@layer own { ::slotted(p) { font-family: Arial !important } }"); customElements.define("x-card", class extends HTMLElement { connectedCallback() { const root = this.attachShadow({ mode: "open" }); root.adoptedStyleSheets = [own]; setTimeout(() => (root.innerHTML = "<slot></slot>"), 100); } }); }, 200)</script>`),
   "a component that puts other styles first later": page(`<x-late></x-late><script>customElements.define("x-late", class extends HTMLElement { connectedCallback() { const root = this.attachShadow({ mode: "open" }); root.innerHTML = '${component}'; const own = new CSSStyleSheet(); own.replaceSync("@layer own { p { font-family: Arial !important } }"); setTimeout(() => root.adoptedStyleSheets.unshift(own), 300); } })</script>`),
@@ -71,7 +80,7 @@ const server = http.createServer((request, response) => {
   if (FILES[name]) return response.writeHead(200, { "content-type": FILES[name][0] }).end(Buffer.from(FILES[name][1], "base64"));
   const headers = { "content-type": "text/html; charset=utf-8" };
   if (name.includes("blocks other fonts")) headers["content-security-policy"] = "default-src 'none'; style-src 'unsafe-inline'; font-src 'none'";
-  response.writeHead(200, headers).end((PAGES[name] ?? LIMITS[name] ?? "").replace("PORT", server.address().port));
+  response.writeHead(200, headers).end((PAGES[name] ?? BLACKOUT[name] ?? LIMITS[name] ?? "").replace("PORT", server.address().port));
 });
 await new Promise((ready) => server.listen(0, ready));
 
@@ -123,6 +132,14 @@ for (const face of ["sans", "mono"]) {
     console.log(`${red > 12 ? "READABLE" : "covered "}  ${face}  ${name}`);
   }
 }
+await worker.evaluate(() => chrome.storage.local.set({ fullBlackout: true }));
+for (const name of Object.keys(BLACKOUT)) {
+  const red = await readable(name);
+  if (red > 12) failed += 1;
+  console.log(`${red > 12 ? "READABLE" : "covered "}  Total Blackout  ${name}`);
+}
+await worker.evaluate(() => chrome.storage.local.set({ fullBlackout: false }));
+
 // A fresh install is on. The shortcut switches it off and on again, and the badge says so each time.
 const tab = await browser.newPage();
 await tab.goto(`http://127.0.0.1:${server.address().port}/${encodeURIComponent("a sentence")}`);
@@ -187,7 +204,7 @@ for (const name of Object.keys(LIMITS)) console.log(`${(await readable(name)) > 
 
 // Without the extension everything has to show up as readable, or this test sees nothing
 await worker.evaluate(() => chrome.storage.local.set({ enabled: false }));
-const blind = (await Promise.all(Object.keys(PAGES).map(async (name) => [name, await readable(name)]))).filter(([, red]) => red <= 12);
+const blind = (await Promise.all(Object.keys({ ...PAGES, ...BLACKOUT }).map(async (name) => [name, await readable(name)]))).filter(([, red]) => red <= 12);
 for (const [name] of blind) console.log(`TEST IS BLIND  ${name}`);
 
 await browser.close();

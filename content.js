@@ -19,11 +19,14 @@
     .flatMap((name, i) => ["Mono", "Sans"].map((cut) => `@font-palette-values --redact-${name} { font-family: "Redact ${cut}"; base-palette: ${i}; }`))
     .join("\n");
   const PLAIN = `
+    --redact-own-weight: 400 !important;
+    --redact-own-style: normal !important;
     font-weight: 400 !important;
     font-style: normal !important;`;
   const rule = (layer, target, face, more = "") => `@layer redact-${layer} { :is(${target}):not(${SKIP}) {
     --redact-own: ${face} !important;
     --redact-own-features: var(--redact-features) !important;
+    --redact-own-palette: var(--redact-palette) !important;
     font-family: ${face} !important;${more}
     font-feature-settings: var(--redact-features) !important;
     font-palette: var(--redact-palette) !important;
@@ -100,10 +103,14 @@
     return ICON_NAME.test(text) && ICON_FONT.test(family.split(",")[0]);
   }
 
-  // What has to win wherever our rules apply, the marker they leave there, and how to tell that it did win
+  // Everything our rules set, and the marker next to each. All of it has to win, to the letter: Chrome draws a name
+  // and its value apart as soon as one of these differs.
   const MUST_WIN = [
-    ["font-family", "--redact-own", /^"Redact /],
-    ["font-feature-settings", "--redact-own-features", /"calt"(?! 0)/],
+    ["font-family", "--redact-own"],
+    ["font-feature-settings", "--redact-own-features"],
+    ["font-palette", "--redact-own-palette"],
+    ["font-weight", "--redact-own-weight"], // these two only in code
+    ["font-style", "--redact-own-style"],
   ];
   /** Does the style attribute beat our rules, with an !important of its own? */
   const insists = (el) => el instanceof HTMLElement && el.hasAttribute("style") && MUST_WIN.some(([name, own]) => el.style.getPropertyPriority(name) && !el.style.getPropertyValue(name).includes(own));
@@ -155,8 +162,9 @@
     // Where that happened, put our value into the style attribute. Without our rules the markers are empty,
     // and what the page says counts again: its own !important, or else its stylesheets (revert-layer).
     for (const { el, style } of contested) {
-      for (const [name, own, won] of MUST_WIN) {
-        if (!style.getPropertyValue(own) || won.test(style.getPropertyValue(name))) continue;
+      for (const [name, own] of MUST_WIN) {
+        const ours = style.getPropertyValue(own).replaceAll(" 1", ""); // a computed "calt" 1 is just "calt"
+        if (!ours || style.getPropertyValue(name) === ours) continue;
         const theirs = el.style.getPropertyPriority(name) ? el.style.getPropertyValue(name) : "revert-layer";
         if (!theirs.includes(own)) el.style.setProperty(name, `var(${own}, ${theirs})`, "important");
       }
@@ -170,8 +178,9 @@
     for (const el of elements) waiting.add(el);
   }
 
+  /** What is in it comes along, because it inherits the font. A name and its value have to end up in the same one. */
   function inspectAgain(el) {
-    seen.delete(el);
+    for (const each of [el, ...el.querySelectorAll("*")]) seen.delete(each);
     inspectSoon(el);
   }
 
