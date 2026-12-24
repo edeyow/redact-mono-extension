@@ -29,11 +29,14 @@
     font-palette: var(--redact-palette) !important;
   } }`;
 
+  // For the elements inspect() marks: what a page puts into a component's slot, and the component restyles
+  const SLOTTED = "@layer redact-text { ::slotted([data-redact-slotted]) { font-family: var(--redact-own, var(--redact-face)) !important } }";
+
   const sheet = new CSSStyleSheet();
   let sheetText = "";
   function updateSheet() {
     const text = active
-      ? [PALETTES, "@layer redact-code, redact-text;", rule("text", settings.scope === "code" ? FIELDS : "*", "var(--redact-face)"), rule("code", CODE, `"Redact Mono", monospace`, PLAIN), "@layer redact-code { wbr { display: none !important } }"].join("\n")
+      ? [PALETTES, "@layer redact-code, redact-text;", rule("text", settings.scope === "code" ? FIELDS : "*", "var(--redact-face)"), rule("code", CODE, `"Redact Mono", monospace`, PLAIN), "@layer redact-code { wbr { display: none !important } }", SLOTTED].join("\n")
       : "";
     if (text !== sheetText) sheet.replaceSync((sheetText = text));
   }
@@ -53,11 +56,13 @@
     if (!active) return;
     const walker = document.createTreeWalker(node, NodeFilter.SHOW_ELEMENT);
     for (let el = node.nodeType === Node.ELEMENT_NODE ? node : walker.nextNode(); el; el = walker.nextNode()) {
+      // A component can restyle what the page puts into its slots
+      if (el instanceof HTMLSlotElement) inspectAgain(el.assignedElements({ flatten: true }));
       const root = el instanceof HTMLElement ? shadowOf(el) : null;
       if (!root) continue;
       if (!root.adoptedStyleSheets.includes(sheet)) {
         root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
-        for (const old of root.querySelectorAll("*")) seen.delete(old); // new styles, so check these again
+        inspectAgain(root.querySelectorAll("*")); // the component has other styles now
       }
       watch(root);
       coverShadows(root);
@@ -114,9 +119,8 @@
     // It is all undone before the browser can paint.
     for (const el of batch) el.setAttribute("data-redact-probe", "");
     const marks = [];
-    const contested = [];
+    const styles = [];
     for (const top of batch) {
-      const inShadow = top.getRootNode() !== document;
       const walker = document.createTreeWalker(top, NodeFilter.SHOW_ELEMENT, (el) => (seen.has(el) || el.matches(EDITORS) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT));
       for (let el = top; el; el = walker.nextNode()) {
         if (seen.has(el)) continue;
@@ -127,7 +131,7 @@
         const icon = isIcon(el, family);
         const mono = !icon && MONO_FONT.test(family);
         if (icon !== el.hasAttribute("data-redact-icon") || mono !== el.hasAttribute("data-redact-mono")) marks.push({ el, icon, mono });
-        if (inShadow || (el.hasAttribute("style") && el.style.getPropertyPriority("font-family"))) contested.push({ el, style });
+        styles.push({ el, style });
       }
     }
     for (const el of batch) el.removeAttribute("data-redact-probe");
@@ -138,14 +142,21 @@
       el.toggleAttribute("data-redact-mono", mono);
       if (icon) iconWatch.observe(el, { attributes: true, attributeFilter: ["class", "style"], childList: true, characterData: true, subtree: true });
     }
-    // Only two things can beat our rules: !important in a style attribute, and a component's own cascade layer.
-    // Where that happened, put our font into the style attribute. Without our rules --redact-own is empty,
-    // and what the page says counts again: its own !important, or else its stylesheets (revert-layer).
-    for (const { el, style } of contested) {
-      if (style.getPropertyValue("--redact-own") && !style.fontFamily.startsWith('"Redact ')) {
-        const theirs = el.style.getPropertyPriority("font-family") ? el.style.fontFamily : "revert-layer";
-        el.style.setProperty("font-family", `var(--redact-own, ${theirs})`, "important");
-      }
+    // Now see if every element got our font. An !important in a style attribute or in a component's own layer
+    // beats our rules, so put our font into the style attribute. Without our rules --redact-own is empty, and
+    // what the page says counts again: its own !important, or else its stylesheets (revert-layer).
+    const lost = ({ style }) => style.getPropertyValue("--redact-own") && !style.fontFamily.startsWith('"Redact ');
+    const beaten = styles.filter(lost);
+    for (const { el } of beaten) {
+      const theirs = el.style.getPropertyPriority("font-family") ? el.style.fontFamily : "revert-layer";
+      el.style.setProperty("font-family", `var(--redact-own, ${theirs})`, "important");
+    }
+    // A component's ::slotted() rule beats even that. There the sheet inside the component has to do it, and
+    // go first, in case the component has cascade layers too. Anywhere else it stays out of the way, at the end.
+    for (const { el } of beaten.filter(lost)) {
+      el.setAttribute("data-redact-slotted", "");
+      const root = el.parentElement && shadowOf(el.parentElement);
+      if (root) root.adoptedStyleSheets = [sheet, ...root.adoptedStyleSheets.filter((other) => other !== sheet)];
     }
   }
 
@@ -155,14 +166,20 @@
     for (const el of elements) waiting.add(el);
   }
 
+  function inspectAgain(elements) {
+    for (const el of elements) {
+      seen.delete(el);
+      inspectSoon(el);
+    }
+  }
+
   // Frameworks reuse elements. When an icon turns into something else, it has to be covered again.
   const iconWatch = new MutationObserver((records) => {
     for (const { target } of records) {
       const el = (target instanceof Element ? target : target.parentElement)?.closest("[data-redact-icon]");
       if (!el) continue;
       el.removeAttribute("data-redact-icon");
-      seen.delete(el);
-      inspectSoon(el);
+      inspectAgain([el]);
     }
   });
 
