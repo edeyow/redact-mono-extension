@@ -1,0 +1,61 @@
+# Chrome Web Store listing
+
+Run `scripts\package.bat`, then upload `redact-mono-extension.zip` in the [developer dashboard](https://chrome.google.com/webstore/devconsole). The name and summary come from `manifest.json`. Everything below gets pasted by hand.
+
+## Store listing
+
+**Category:** Developer Tools · **Language:** English
+
+**Description**
+
+```
+Press Alt+Shift+R before you share your screen. API keys, passwords, recovery phrases, private keys, emails, card numbers and IP addresses turn into black bars on every open page.
+
+WHAT IT COVERS
+• API keys and tokens: OpenAI, Anthropic, Stripe, GitHub, AWS, Google, Slack and more
+• Values in .env files, JSON, YAML and HTTP headers
+• Recovery phrases and private keys, Ethereum and Solana
+• Database URLs, webhooks and bot tokens
+• Emails, card numbers, US Social Security numbers and IP addresses
+
+HOW IT WORKS
+A font does the covering. The extension switches pages to Redact Sans, and code to Redact Mono, which draw a bar where a secret would be. The text on the page never changes, so nothing breaks, and switching it off brings everything back without a reload.
+
+A red ON badge tells you this tab is covered. No badge means it isn't.
+
+WHAT IT CAN'T COVER
+Images, videos, PDFs, and text painted on a canvas, like Google Docs. A key that wraps onto a second line shows the rest there. Copy and paste still gives you the real text. If a key was ever on screen uncovered, replace it.
+
+PRIVATE BY DESIGN
+No network requests, no accounts, no tracking. The fonts are inside the extension. Open source: github.com/edeyow/redact-mono-extension
+```
+
+**Images:** `store/screenshot-1.png`, `store/screenshot-2.png` (1280×800) and `store/promo-440x280.png`. The store takes the icon from the zip.
+
+**Website:** https://edeyow.github.io/redact-mono/ · **Support:** https://github.com/edeyow/redact-mono-extension/issues
+
+## Privacy
+
+**Single purpose:** Hides secrets on web pages by showing the pages in a font that draws black bars over them.
+
+**Why it needs `storage`:** To remember the settings in the popup: on or off, bar color, font, and the sites you paused.
+
+**Why it needs `activeTab`:** So the popup can show the name of the current site next to its switch.
+
+**Why it needs access to all sites:** The font has to be on every page before a secret shows up on it, and nobody knows in advance which page that is. The content script adds a stylesheet and marks icon fonts. It never collects or sends page content.
+
+**Remote code:** No. All scripts and fonts are in the package.
+
+**Data usage:** Leave every box in the first group empty, and tick all three statements below it.
+
+**Privacy policy URL:** https://github.com/edeyow/redact-mono-extension#privacy
+
+Extensions with access to all sites get a closer look, so the first review can take longer than usual.
+
+## GitHub release
+
+After merging to `main`, so the download links on the website and in the README get the new version:
+
+```powershell
+gh release create v1.1.0 redact-mono-extension.zip --title "Redact Mono Everywhere v1.1.0" --generate-notes
+```
