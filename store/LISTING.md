@@ -4,7 +4,7 @@ Run `scripts\package.bat`, then upload `redact-mono-extension.zip` in the [devel
 
 ## Store listing
 
-**Category:** Developer Tools · **Language:** English
+**Category:** Privacy & Security · **Language:** English
 
 **Description**
 
