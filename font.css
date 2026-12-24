@@ -59,47 +59,61 @@ html[data-redact-palette="chalk"] { --redact-palette: --redact-chalk; }
 html[data-redact-palette="classified"] { --redact-palette: --redact-classified; }
 html[data-redact-palette="amber"] { --redact-palette: --redact-amber; }
 
-/* 1. Text: the whole page, or with the "code" scope only the fields you type in.
-   :not(#_) three times outranks any page style. The list after it is icons and formulas. */
-html:not([data-redact-off], [data-redact-scope="code"]) *,
-html[data-redact-scope="code"]:not([data-redact-off]) :is(
-  textarea,
-  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"]),
-  [contenteditable], [contenteditable] *
-) {
-  &:not(#_):not(#_):not(#_):not(
-    [data-redact-icon], [data-redact-probe], [data-redact-probe] *, svg, svg *, math, math *,
-    .katex, .katex *, .MathJax, .MathJax *, mjx-container, mjx-container *,
-    .fa, .fas, .far, .fab, .fal, .fad, .fa-solid, .fa-regular, .fa-brands, .fa-light, .fa-thin, .fa-duotone,
-    .material-icons, .material-icons-outlined, .material-icons-round, .material-icons-sharp,
-    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .google-symbols,
-    .codicon, .octicon, .glyphicon, .icomoon, .bi, .ti, .ri
+/* Among !important rules the first layer wins: over the second one, and over every rule of the page.
+   Chrome puts an extension's stylesheet in front of the page's own, so the first layer is this one. */
+@layer redact-code, redact-text;
+
+/* Lets an element whose own style attribute says !important follow the rules below, see inspect() in content.js */
+@property --redact-own { syntax: "*"; inherits: false; }
+
+/* 1. Text: the whole page, or with the "code" scope only the fields you type in. The :not() list is icons and formulas. */
+@layer redact-text {
+  html:not([data-redact-off], [data-redact-scope="code"]) *,
+  html[data-redact-scope="code"]:not([data-redact-off]) :is(
+    textarea,
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"]),
+    [contenteditable], [contenteditable] *
   ) {
-    font-family: var(--redact-face) !important;
-    font-variant-ligatures: contextual !important; /* letter-spacing would switch the redaction off without this */
-    font-feature-settings: var(--redact-features) !important;
-    font-palette: var(--redact-palette) !important;
+    &:not(
+      [data-redact-icon], [data-redact-probe], [data-redact-probe] *, svg, svg *, math, math *,
+      .katex, .katex *, .MathJax, .MathJax *, mjx-container, mjx-container *,
+      .fa, .fas, .far, .fab, .fal, .fad, .fa-solid, .fa-regular, .fa-brands, .fa-light, .fa-thin, .fa-duotone,
+      .material-icons, .material-icons-outlined, .material-icons-round, .material-icons-sharp,
+      .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .google-symbols,
+      .codicon, .octicon, .glyphicon, .icomoon, .bi, .ti, .ri
+    ) {
+      --redact-own: var(--redact-face) !important;
+      font-family: var(--redact-face) !important;
+      font-variant-ligatures: contextual !important; /* letter-spacing would switch the redaction off without this */
+      font-feature-settings: var(--redact-features) !important;
+      font-palette: var(--redact-palette) !important;
+    }
   }
 }
 
-/* 2. Code keeps its columns, so it is always set in Mono. The fourth :not(#_) lets it win over rule 1. */
-html:not([data-redact-off]) :is(
-  code, code *, pre, pre *, kbd, samp, tt, .font-mono, .font-mono *,
-  .monaco-editor, .monaco-editor *, .cm-editor, .cm-editor *, .CodeMirror, .CodeMirror *,
-  .ace_editor, .ace_editor *, .xterm, .xterm *, .blob-code, .blob-code *, .react-code-text, .react-code-text *,
-  [data-redact-mono], [data-redact-mono] *
-) {
-  &:not(#_):not(#_):not(#_):not(#_):not(
-    [data-redact-icon], [data-redact-probe], [data-redact-probe] *, svg, svg *, math, math *,
-    .katex, .katex *, .MathJax, .MathJax *, mjx-container, mjx-container *,
-    .fa, .fas, .far, .fab, .fal, .fad, .fa-solid, .fa-regular, .fa-brands, .fa-light, .fa-thin, .fa-duotone,
-    .material-icons, .material-icons-outlined, .material-icons-round, .material-icons-sharp,
-    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .google-symbols,
-    .codicon, .octicon, .glyphicon, .icomoon, .bi, .ti, .ri
+/* 2. Code keeps its columns, so it is always set in Mono. */
+@layer redact-code {
+  html:not([data-redact-off]) :is(
+    code, code *, pre, pre *, kbd, samp, tt, .font-mono, .font-mono *,
+    .monaco-editor, .monaco-editor *, .cm-editor, .cm-editor *, .CodeMirror, .CodeMirror *,
+    .ace_editor, .ace_editor *, .xterm, .xterm *, .blob-code, .blob-code *, .react-code-text, .react-code-text *,
+    [data-redact-mono], [data-redact-mono] *
   ) {
-    font-family: "Redact Mono", monospace !important;
-    font-variant-ligatures: contextual !important;
-    font-feature-settings: var(--redact-features) !important;
-    font-palette: var(--redact-palette) !important;
+    &:not(
+      [data-redact-icon], [data-redact-probe], [data-redact-probe] *, svg, svg *, math, math *,
+      .katex, .katex *, .MathJax, .MathJax *, mjx-container, mjx-container *,
+      .fa, .fas, .far, .fab, .fal, .fad, .fa-solid, .fa-regular, .fa-brands, .fa-light, .fa-thin, .fa-duotone,
+      .material-icons, .material-icons-outlined, .material-icons-round, .material-icons-sharp,
+      .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .google-symbols,
+      .codicon, .octicon, .glyphicon, .icomoon, .bi, .ti, .ri
+    ) {
+      --redact-own: "Redact Mono", monospace !important;
+      font-family: "Redact Mono", monospace !important;
+      font-weight: 400 !important; /* a bold name in front of a plain value would be drawn apart from it */
+      font-style: normal !important;
+      font-variant-ligatures: contextual !important;
+      font-feature-settings: var(--redact-features) !important;
+      font-palette: var(--redact-palette) !important;
+    }
   }
 }

@@ -33,6 +33,10 @@ const PAGES = {
   "an input and a textarea": page(`<input size="40" value="${"gh"}p_7xK9mPq2vL4nR8tW3yZ1"><br><textarea cols="40" rows="1">${"gh"}p_7xK9mPq2vL4nR8tW3yZ1</textarea>`),
   "an open shadow root": page(`<div id="h"></div><script>h.attachShadow({ mode: "open" }).innerHTML = \`${component}\`</script>`),
   "a closed shadow root": page(`<div id="h"></div><script>(window.closed_ = h.attachShadow({ mode: "closed" })).innerHTML = \`${component}\`</script>`),
+  "a late shadow root inside two closed ones": page(`<div id="h"></div><script>const attach = (host) => { const root = host.attachShadow({ mode: "closed" }); root.innerHTML = "<div></div>"; return root; }; const inner = attach(attach(h).firstChild); setTimeout(() => ((window.closed_ = attach(inner.firstChild)).innerHTML = \`${component}\`), 300)</script>`),
+  "page styles marked !important": page(`<style>@layer page { p { font-family: Arial !important } }</style><p>${token}</p><p>${"gh"}p_<span class="s" style="font-family: Arial !important">7xK9mPq2vL4nR8tW3yZ1</span></p>`),
+  "a bold key name in a code block": page(`<pre><b>"password"</b>: ${S('"hunter2hunter2"')}</pre>`),
+  "monospace set by an id": page(`<style>#log { font-family: monospace }</style><div>words</div><div id="log">${token}</div>`),
   "the end of a 12,000-element page": page(`<div style="height: 60px; overflow: hidden">${"<i>x</i>".repeat(12000)}</div><div><template shadowrootmode="open">${component}</template></div>`),
   "an icon that turned into text": page(`<style>@font-face { font-family: "My Icons"; src: local("Arial") } b { font-family: "My Icons" }</style><b id="b">home</b><script>setTimeout(() => (b.innerHTML = '${S("sam@acme.dev")}'), 300)</script>`),
   "an email body (srcdoc frame)": page(`<iframe width="500" height="60" srcdoc='${page(key).replaceAll("'", "&#39;")}'></iframe>`),
@@ -42,6 +46,7 @@ const PAGES = {
   "a page that blocks other fonts": page(`<p>${key}</p>`),
 };
 const LIMITS = {
+  "a bold name in front of a plain value": page(`<p><b>Password:</b> ${S("hunter2hunter2")}</p>`),
   "a key that wraps": page(`<p style="width: 170px; overflow-wrap: anywhere">${token}</p>`),
   "text on a canvas": page(`<canvas id="c" class="s" width="400" height="30"></canvas><script>const x = c.getContext("2d"); x.fillStyle = "#f00"; x.font = "16px Arial"; x.fillText("a secret", 4, 20)</script>`),
 };
@@ -102,7 +107,7 @@ for (const face of ["sans", "mono"]) {
     console.log(`${red > 12 ? "READABLE" : "covered "}  ${face}  ${name}`);
   }
 }
-// These two are in the README. If one of them ever comes back covered, take it out there.
+// These are in the README. If one of them ever comes back covered, take it out there.
 for (const name of Object.keys(LIMITS)) console.log(`${(await readable(name)) > 12 ? "known limit" : "COVERED NOW"}  ${name}`);
 
 // Without the extension everything has to show up as readable, or this test sees nothing

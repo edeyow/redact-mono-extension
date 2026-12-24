@@ -17,7 +17,7 @@ Works in Chrome, Brave, Edge and Arc, version 119 or later.
 
 ## Use
 
-A red **ON** badge means this tab is covered. No badge means it isn't.
+A red **ON** badge means it's working on this tab. No badge means it isn't.
 
 | In the popup | What it does |
 | --- | --- |
@@ -34,13 +34,14 @@ A red **ON** badge means this tab is covered. No badge means it isn't.
 It changes how text is drawn. Anything that isn't ordinary text on a web page stays readable:
 
 - **A key that wraps onto a second line. This is the one to watch for.** Chrome draws every line on its own, so the font loses track of the key. The rest of it shows, and with a key that has hyphens, like `sk-proj-…`, often all of it. Long keys in a chat or a narrow column wrap all the time. Before you share, widen the window or zoom out until the key fits on one line.
+- **A name and a value in different styles,** like a bold *Password:* in front of a plain `hunter2`, or in front of `hunter2` set as code. Chrome draws those apart too. Inside code blocks it works, because the extension evens out bold and italics there.
 - **Text painted on a canvas:** Google Docs and Sheets, Figma, and the terminal in VS Code for the Web.
 - **Images, videos and PDFs.**
 - **Everything outside the page:** the address bar, tab titles, notifications, other apps, DevTools.
 - **Secrets it can't recognize,** like "my password is hunter2" or a random string without a name in front.
 - **Copies.** Copy and paste, View Source and screen readers still get the real text.
 
-If a key was ever on screen uncovered, replace it.
+So look over the page once before you share it. If a key was ever on screen uncovered, replace it.
 
 ## Privacy
 

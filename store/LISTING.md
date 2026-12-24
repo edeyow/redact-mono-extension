@@ -21,12 +21,13 @@ WHAT IT COVERS
 HOW IT WORKS
 A font does the covering. The extension switches pages to Redact Sans, and code to Redact Mono, which draw a bar where a secret would be. The text on the page never changes, so nothing breaks, and switching it off brings everything back without a reload.
 
-A red ON badge tells you this tab is covered. No badge means it isn't.
+A red ON badge tells you it's working on this tab. No badge means it isn't.
 
 WHAT IT CAN'T COVER
 A key that wraps onto a second line. Chrome draws each line on its own, so the rest of the key shows, and sometimes all of it. Widen the window until it fits on one line before you share.
+A name and a value in different styles, like a bold "Password:" in front of a plain password.
 Images, videos, PDFs, and text painted on a canvas, like Google Docs. Copy and paste still gives you the real text.
-If a key was ever on screen uncovered, replace it.
+So look over the page once before you share it. If a key was ever on screen uncovered, replace it.
 
 PRIVATE BY DESIGN
 No network requests, no accounts, no tracking. The fonts are inside the extension. Open source: github.com/edeyow/redact-mono-extension
