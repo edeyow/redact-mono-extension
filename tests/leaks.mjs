@@ -6,10 +6,10 @@
 //   npx playwright install chromium
 //   npm test
 import http from "node:http";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromium } from "playwright";
 import { PNG } from "pngjs";
 
@@ -54,13 +54,21 @@ const LIMITS = {
   "a bold name in front of a plain value": page(`<p><b>Password:</b> ${S("hunter2hunter2")}</p>`),
   "a key that wraps": page(`<p style="width: 170px; overflow-wrap: anywhere">${token}</p>`),
   "text in a slot, in a font the component forces on it": page(`<x-card><p>${token}</p></x-card><script>setTimeout(() => { const own = new CSSStyleSheet(); own.replaceSync("@layer own { ::slotted(p) { font-family: Arial !important } }"); customElements.define("x-card", class extends HTMLElement { connectedCallback() { const root = this.attachShadow({ mode: "open" }); root.adoptedStyleSheets = [own]; setTimeout(() => (root.innerHTML = "<slot></slot>"), 100); } }); }, 200)</script>`),
+  "a component that puts other styles first later": page(`<x-late></x-late><script>customElements.define("x-late", class extends HTMLElement { connectedCallback() { const root = this.attachShadow({ mode: "open" }); root.innerHTML = '${component}'; const own = new CSSStyleSheet(); own.replaceSync("@layer own { p { font-family: Arial !important } }"); setTimeout(() => root.adoptedStyleSheets.unshift(own), 300); } })</script>`),
+  "text in an editor that insists on its own font": page(`<div contenteditable="true"><p style="font-family: Arial !important">${token}</p></div>`),
   "a key in CSS capitals": page(`<p style="text-transform: uppercase">${key}</p>`),
   "another alphabet in a password": page(`<p>PASSWORD="${S("пароль 123")}"</p>`),
   "text on a canvas": page(`<canvas id="c" class="s" width="400" height="30"></canvas><script>const x = c.getContext("2d"); x.fillStyle = "#f00"; x.font = "16px Arial"; x.fillText("a secret", 4, 20)</script>`),
 };
 
+const FILES = {
+  "file.pdf": ["application/pdf", "JVBERi0xLjEKMSAwIG9iago8PC9UeXBlL0NhdGFsb2cvUGFnZXMgMiAwIFI+PgplbmRvYmoKMiAwIG9iago8PC9UeXBlL1BhZ2VzL0tpZHNbMyAwIFJdL0NvdW50IDE+PgplbmRvYmoKMyAwIG9iago8PC9UeXBlL1BhZ2UvUGFyZW50IDIgMCBSL01lZGlhQm94WzAgMCAyMDAgMjAwXT4+CmVuZG9iagp0cmFpbGVyCjw8L1Jvb3QgMSAwIFI+Pgo="],
+  "image.gif": ["image/gif", "R0lGODlhAQABAAAAACw="],
+};
+
 const server = http.createServer((request, response) => {
   const name = decodeURIComponent(request.url.slice(1));
+  if (FILES[name]) return response.writeHead(200, { "content-type": FILES[name][0] }).end(Buffer.from(FILES[name][1], "base64"));
   const headers = { "content-type": "text/html; charset=utf-8" };
   if (name.includes("blocks other fonts")) headers["content-security-policy"] = "default-src 'none'; style-src 'unsafe-inline'; font-src 'none'";
   response.writeHead(200, headers).end((PAGES[name] ?? LIMITS[name] ?? "").replace("PORT", server.address().port));
@@ -127,6 +135,52 @@ for (const [step, badge, covered] of [["fresh install", "ON", true], ["shortcut"
   console.log(`${works ? "ok      " : "WRONG   "}  ${step}: badge "${shown}", ${covered ? "covered" : "readable"}`);
 }
 await tab.close();
+
+// The popup has to say what the badge says, and both have to be true
+const site = `http://127.0.0.1:${server.address().port}/`;
+const local = join(profile, "local.html");
+writeFileSync(local, "<p>words");
+const PAUSED = { disabledSites: ["127.0.0.1"] };
+const STATES = [
+  // what, settings, address, popup, badge
+  ["an ordinary page", {}, site, "ARMED", "ON"],
+  ["a site you paused", PAUSED, site, "PAUSED ON THIS SITE", ""],
+  ["switched off", { enabled: false }, site, "STANDBY", ""],
+  ["a PDF", {}, `${site}file.pdf`, "CAN'T COVER THIS PAGE", ""],
+  ["a picture", {}, `${site}image.gif`, "CAN'T COVER THIS PAGE", ""],
+  ["a local file", {}, pathToFileURL(local).href, "ARMED", "ON"],
+  ["one of Chrome's own pages", {}, "chrome://version/", "CAN'T COVER THIS PAGE", ""],
+  // No content script answers in Chrome's own page, just like in these tabs
+  ["a tab from before the install", {}, "chrome://version/", "RELOAD TAB TO COVER IT", "", site],
+  ["the same on a site you paused", PAUSED, "chrome://version/", "PAUSED ON THIS SITE", "", site],
+  ["the Chrome Web Store", {}, "chrome://version/", "CAN'T COVER THIS PAGE", "", "https://chromewebstore.google.com/"],
+  ["a local file without access to files", {}, "chrome://version/", "CAN'T COVER THIS PAGE", "", "file:///C:/secrets.html"],
+];
+for (const [what, settings, address, label, badge, pretend] of STATES) {
+  await worker.evaluate((next) => chrome.storage.local.set(next), { enabled: true, disabledSites: [], ...settings });
+  const tab = await browser.newPage();
+  await tab.goto(address).catch(() => {}); // a PDF counts as a download to Playwright
+  await tab.waitForTimeout(400);
+  const [id, shown] = await worker.evaluate(async () => {
+    const [{ id }] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    return [id, await chrome.action.getBadgeText({ tabId: id })];
+  });
+  // The popup, opened as a page. It asks for the active tab, and gets the one above.
+  const popup = await browser.newPage();
+  await popup.addInitScript((active) => {
+    chrome.tabs.query = async () => [active];
+    chrome.extension.isAllowedFileSchemeAccess = async () => false;
+  }, { id, url: pretend ?? address });
+  await popup.goto(new URL("popup.html", worker.url()).href);
+  await popup.waitForTimeout(300);
+  const said = await popup.locator("#status-label").textContent();
+  const right = said === label && shown === badge;
+  if (!right) failed += 1;
+  console.log(`${right ? "ok      " : "WRONG   "}  ${what}: popup "${said}", badge "${shown}"${right ? "" : `, expected "${label}" and "${badge}"`}`);
+  await popup.close();
+  await tab.close();
+}
+await worker.evaluate(() => chrome.storage.local.set({ enabled: true, disabledSites: [] }));
 
 // These are in the README. If one of them ever comes back covered, take it out there.
 for (const name of Object.keys(LIMITS)) console.log(`${(await readable(name)) > 12 ? "known limit" : "COVERED NOW"}  ${name}`);

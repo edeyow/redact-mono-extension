@@ -106,7 +106,10 @@
     ["font-feature-settings", "--redact-own-features", /"calt"(?! 0)/],
   ];
   /** Does the style attribute beat our rules, with an !important of its own? */
-  const insists = (el) => el.hasAttribute("style") && MUST_WIN.some(([name, own]) => el.style?.getPropertyPriority(name) && !el.style.getPropertyValue(name).includes(own));
+  const insists = (el) => el instanceof HTMLElement && el.hasAttribute("style") && MUST_WIN.some(([name, own]) => el.style.getPropertyPriority(name) && !el.style.getPropertyValue(name).includes(own));
+  /** What the style attribute says about the font. The rest of it can change on every frame, like in an animation. */
+  const fontStyle = (el) => (el.hasAttribute("style") ? MUST_WIN.map(([name]) => el.style.getPropertyValue(name) + el.style.getPropertyPriority(name)).join("") : "");
+  let fontStyles = new WeakMap(); // what that was when we last looked
 
   let seen = new WeakSet();
   let waiting = new Set();
@@ -158,6 +161,7 @@
         if (!theirs.includes(own)) el.style.setProperty(name, `var(${own}, ${theirs})`, "important");
       }
     }
+    for (const { el } of [...marks, ...contested]) fontStyles.set(el, fontStyle(el));
   }
 
   function inspectSoon(...elements) {
@@ -173,9 +177,9 @@
 
   // Frameworks reuse elements. When an icon turns into something else, it has to be covered again.
   const iconWatch = new MutationObserver((records) => {
-    for (const { target } of records) {
+    for (const { target, attributeName } of records) {
       const el = (target instanceof Element ? target : target.parentElement)?.closest("[data-redact-icon]");
-      if (!el) continue;
+      if (!el || (attributeName === "style" && fontStyle(el) === fontStyles.get(el))) continue;
       el.removeAttribute("data-redact-icon");
       inspectAgain(el);
     }
@@ -185,7 +189,8 @@
     const fresh = new Set();
     for (const { type, target, addedNodes } of records) {
       if (type === "attributes") {
-        if (active && insists(target)) inspectAgain(target); // pages change styles all the time, few insist
+        // Pages change styles all the time. Few insist on a font, and even fewer on another one than last time.
+        if (active && insists(target) && fontStyle(target) !== fontStyles.get(target)) inspectAgain(target);
         continue;
       }
       if (target === document && document.documentElement && document.documentElement !== html) {
@@ -270,6 +275,7 @@
     if (active) {
       // Look at everything again: nobody did while this was off, and another scope covers other elements
       seen = new WeakSet();
+      fontStyles = new WeakMap();
       coverShadows(html);
       inspectSoon(html);
     }

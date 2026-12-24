@@ -39,9 +39,12 @@ It changes how text is drawn. Anything that isn't ordinary text on a web page st
 - **A name and a value in different styles,** like a bold *Password:* in front of a plain `hunter2`, or in front of `hunter2` set as code. Chrome draws those apart too. Inside code blocks it works, because the extension evens out bold and italics there.
 - **Keys that a page shows in capitals.** CSS can turn `sk-` into `SK-` or `Sk-` (`text-transform`), and the font goes by the exact letters. Passwords with a name in front, emails and cards still work.
 - **Other alphabets and emoji in a password.** Chrome draws them separately, so they stay readable, and so does what comes after. Accents like é are fine.
-- **Headings in a few component libraries.** A web component can force a font on the text a page puts into it, and nothing outside can overrule that.
+- **Keys on several lines,** like an SSH key or a `.pem` file. The font sees one line at a time.
+- **Text in a few web components,** like the headings in some component libraries. A component can force a font on its text in ways nothing outside can overrule or notice.
+- **Formatted text in an editor,** like a quoted email in your reply, if it insists on its own font with `!important`. The extension changes nothing in there, because that would end up in what you send.
 - **Text painted on a canvas:** Google Docs and Sheets, Figma, and the terminal in VS Code for the Web.
 - **Images, videos and PDFs.**
+- **Places extensions can't enter:** Chrome's own pages and the Chrome Web Store. Incognito windows and files from your disk only work once you allow them in the extension's details.
 - **Everything outside the page:** the address bar, autofill suggestions, tab titles, notifications, other apps, DevTools.
 - **Symbols in a password without quotes.** The bar stops at the first space, quote, bracket, comma, semicolon, `|` or `\`, so `password: ab(cd)` shows `(cd)`. In quotes they're covered, unless the password starts with a space, another quote, or punctuation like a dot or a closing bracket.
 - **Secrets it can't recognize,** like "my password is hunter2", `pw: hunter2`, `password = hunter2` with spaces and no quotes, or a random string without a name in front.
@@ -65,7 +68,7 @@ The fonts come from [redact-mono](https://github.com/edeyow/redact-mono). With t
 | --- | --- |
 | `scripts\sync-font.bat` | Copies freshly built fonts into `fonts/`. |
 | `scripts\package.bat` | Checks everything the store checks and builds the zip. Stops if a font is out of date. |
-| `tests\leaks.bat` | Opens a real browser, looks for readable secrets pixel by pixel, and checks the shortcut and the badge. The first run downloads that browser. |
+| `tests\leaks.bat` | Opens a real browser, looks for readable secrets pixel by pixel, and checks the shortcut, the badge and the popup. The first run downloads that browser. |
 
 Text, images and answers for the Chrome Web Store are in [`store/`](store/LISTING.md).
 

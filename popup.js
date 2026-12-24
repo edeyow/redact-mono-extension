@@ -2,6 +2,7 @@
 // Binds popup UI controls to chrome.storage.local and keeps the live Redact Mono preview synced.
 
 const DEFAULTS = globalThis.REDACT_DEFAULTS;
+const STORES = /^(chromewebstore\.google|microsoftedge\.microsoft)\.com$/;
 
 let state = { ...DEFAULTS };
 let answer = null; // what the tab's own content script says, or null if there is none
@@ -162,11 +163,13 @@ async function init() {
 
   const activeTab = tabs && tabs[0];
   const parsed = parseSiteFromUrl(activeTab?.url);
-  currentSiteKey = parsed.key;
   currentSiteLabel = parsed.label;
 
-  // A tab that was open before the install has no content script, so nothing on it is covered
+  // No answer means nothing on this tab is covered. Mostly because it was open before the install, and then a reload
+  // helps. But the browser never lets extensions into its store, and into local files only if you allow it.
   answer = await chrome.tabs.sendMessage(activeTab?.id ?? -1, { type: "redact:ask" }, { frameId: 0 }).catch(() => null);
+  const shutOut = !answer && (parsed.key === "local-file" ? !(await chrome.extension.isAllowedFileSchemeAccess()) : STORES.test(parsed.key));
+  currentSiteKey = shutOut ? "" : parsed.key;
   render();
 
   // Another extension may have taken Alt+Shift+R, or the user picked something else

@@ -30,8 +30,10 @@ WHAT IT CAN'T COVER
 • A name and a value in different styles, like a bold "Password:" in front of a plain password.
 • Keys that a page shows in capitals with CSS.
 • Other alphabets and emoji in a password. Accents are fine.
-• Headings in a few component libraries that force their own font on them.
+• Keys on several lines, like an SSH key or a .pem file.
+• Text in a few web components, and formatted text inside an editor, if it insists on its own font.
 • Text painted on a canvas, like Google Docs, and images, videos and PDFs.
+• Chrome's own pages and the Chrome Web Store. Incognito windows and files from your disk only work once you allow them in the extension's details.
 • Everything outside the page: the address bar, autofill suggestions, tab titles, notifications and other apps.
 • The rest of a password after a space, bracket, comma or semicolon, unless the password is in quotes.
 • Secrets it can't recognize, like "my password is hunter2", "pw: hunter2", "password = hunter2" with spaces and no quotes, or a random string without a name in front.
