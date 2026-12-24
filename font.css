@@ -84,8 +84,7 @@ html[data-redact-palette="amber"] { --redact-palette: --redact-amber; }
     ) {
       --redact-own: var(--redact-face) !important;
       font-family: var(--redact-face) !important;
-      font-variant-ligatures: contextual !important; /* letter-spacing would switch the redaction off without this */
-      font-feature-settings: var(--redact-features) !important;
+      font-feature-settings: var(--redact-features) !important; /* "calt" 1, or letter-spacing switches the redaction off */
       font-palette: var(--redact-palette) !important;
     }
   }
@@ -111,7 +110,6 @@ html[data-redact-palette="amber"] { --redact-palette: --redact-amber; }
       font-family: "Redact Mono", monospace !important;
       font-weight: 400 !important; /* a bold name in front of a plain value would be drawn apart from it */
       font-style: normal !important;
-      font-variant-ligatures: contextual !important;
       font-feature-settings: var(--redact-features) !important;
       font-palette: var(--redact-palette) !important;
     }

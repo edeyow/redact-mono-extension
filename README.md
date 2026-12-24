@@ -13,7 +13,7 @@ A font does the covering, not a script: the extension switches pages to [Redact 
 3. Click **Load unpacked** and pick the unzipped folder.
 4. Reload the tabs that were already open. They aren't covered until you do.
 
-Works in Chrome, Brave, Edge and Arc, version 119 or later.
+Works in Chrome, Edge and Brave, version 119 or later. Other Chromium browsers such as Arc should work too.
 
 ## Use
 
@@ -35,6 +35,7 @@ It changes how text is drawn. Anything that isn't ordinary text on a web page st
 
 - **A key that wraps onto a second line. This is the one to watch for.** Chrome draws every line on its own, so the font loses track of the key. The rest of it shows, and with a key that has hyphens, like `sk-proj-…`, often all of it. Long keys in a chat or a narrow column wrap all the time. Before you share, widen the window or zoom out until the key fits on one line.
 - **A name and a value in different styles,** like a bold *Password:* in front of a plain `hunter2`, or in front of `hunter2` set as code. Chrome draws those apart too. Inside code blocks it works, because the extension evens out bold and italics there.
+- **Headings in a few component libraries.** A web component can force a font on the text a page puts into it, and nothing outside can overrule that.
 - **Text painted on a canvas:** Google Docs and Sheets, Figma, and the terminal in VS Code for the Web.
 - **Images, videos and PDFs.**
 - **Everything outside the page:** the address bar, autofill suggestions, tab titles, notifications, other apps, DevTools.

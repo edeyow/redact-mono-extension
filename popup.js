@@ -4,7 +4,7 @@
 const DEFAULTS = globalThis.REDACT_DEFAULTS;
 
 let state = { ...DEFAULTS };
-let covered = false; // only true once the tab's own content script has answered
+let answer = null; // what the tab's own content script says, or null if there is none
 let currentSiteKey = "";
 let currentSiteLabel = "";
 
@@ -48,7 +48,7 @@ function render() {
   const disabledSites = Array.isArray(state.disabledSites) ? state.disabledSites : [];
   const siteSupported = currentSiteKey !== "";
   const sitePaused = siteSupported && disabledSites.includes(currentSiteKey);
-  const effectivelyActive = Boolean(state.enabled) && !sitePaused && covered;
+  const effectivelyActive = Boolean(state.enabled) && !sitePaused && Boolean(answer?.hasText);
 
   // Global & status banner
   document.body.classList.toggle("is-armed", effectivelyActive);
@@ -60,11 +60,11 @@ function render() {
   if (elStatusLabel) {
     if (!state.enabled) {
       elStatusLabel.textContent = "STANDBY";
-    } else if (!siteSupported) {
+    } else if (answer ? !answer.hasText : !siteSupported) {
       elStatusLabel.textContent = "CAN'T COVER THIS PAGE";
     } else if (sitePaused) {
       elStatusLabel.textContent = "PAUSED ON THIS SITE";
-    } else if (!covered) {
+    } else if (!answer) {
       elStatusLabel.textContent = "RELOAD TAB TO COVER IT";
     } else {
       elStatusLabel.textContent = "ARMED";
@@ -166,7 +166,7 @@ async function init() {
   currentSiteLabel = parsed.label;
 
   // A tab that was open before the install has no content script, so nothing on it is covered
-  covered = await chrome.tabs.sendMessage(activeTab?.id ?? -1, { type: "redact:ask" }, { frameId: 0 }).then(Boolean, () => false);
+  answer = await chrome.tabs.sendMessage(activeTab?.id ?? -1, { type: "redact:ask" }, { frameId: 0 }).catch(() => null);
   render();
 
   // Another extension may have taken Alt+Shift+R, or the user picked something else

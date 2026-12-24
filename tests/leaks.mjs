@@ -35,7 +35,6 @@ const PAGES = {
   "a closed shadow root": page(`<div id="h"></div><script>(window.closed_ = h.attachShadow({ mode: "closed" })).innerHTML = \`${component}\`</script>`),
   "a late shadow root inside two closed ones": page(`<div id="h"></div><script>const attach = (host) => { const root = host.attachShadow({ mode: "closed" }); root.innerHTML = "<div></div>"; return root; }; const inner = attach(attach(h).firstChild); setTimeout(() => ((window.closed_ = attach(inner.firstChild)).innerHTML = \`${component}\`), 300)</script>`),
   "a component that brings its own styles, like Lit does": page(`<script>const [plain, theme] = ["p { font-family: Arial }", "@layer own { p { font-family: Arial !important } }"].map((css) => { const own = new CSSStyleSheet(); own.replaceSync("* { color: #f00 }" + css); return own; }); customElements.define("x-key", class extends HTMLElement { connectedCallback() { const root = this.attachShadow({ mode: "open" }); root.adoptedStyleSheets = [plain]; queueMicrotask(() => (root.innerHTML = '<p>${token}</p>')); if (this.id) setTimeout(() => (root.adoptedStyleSheets = [theme]), 300); } })</script><x-key></x-key><x-key id="themed"></x-key>`),
-  "text in a component's slot": page(`<x-card><p>${token}</p></x-card><script>setTimeout(() => { const own = new CSSStyleSheet(); own.replaceSync("@layer own { ::slotted(p) { font-family: Arial !important } }"); customElements.define("x-card", class extends HTMLElement { connectedCallback() { const root = this.attachShadow({ mode: "open" }); root.adoptedStyleSheets = [own]; setTimeout(() => (root.innerHTML = "<slot></slot>"), 100); } }); }, 200)</script>`),
   "page styles marked !important": page(`<style>@layer page { p { font-family: Arial !important } }</style><p>${token}</p><p>${"gh"}p_<span class="s" style="font-family: Arial !important">7xK9mPq2vL4nR8tW3yZ1</span></p>`),
   "break points inside a long word, like Gmail adds": page(`<p>${"gh"}p_${S("7xK9mPq2vL4n")}<wbr>${S("R8tW3yZ1aB5c")}</p>`),
   "a bold key name in a code block": page(`<pre><b>"password"</b>: ${S('"hunter2hunter2"')}</pre>`),
@@ -51,6 +50,7 @@ const PAGES = {
 const LIMITS = {
   "a bold name in front of a plain value": page(`<p><b>Password:</b> ${S("hunter2hunter2")}</p>`),
   "a key that wraps": page(`<p style="width: 170px; overflow-wrap: anywhere">${token}</p>`),
+  "text in a slot, in a font the component forces on it": page(`<x-card><p>${token}</p></x-card><script>setTimeout(() => { const own = new CSSStyleSheet(); own.replaceSync("@layer own { ::slotted(p) { font-family: Arial !important } }"); customElements.define("x-card", class extends HTMLElement { connectedCallback() { const root = this.attachShadow({ mode: "open" }); root.adoptedStyleSheets = [own]; setTimeout(() => (root.innerHTML = "<slot></slot>"), 100); } }); }, 200)</script>`),
   "text on a canvas": page(`<canvas id="c" class="s" width="400" height="30"></canvas><script>const x = c.getContext("2d"); x.fillStyle = "#f00"; x.font = "16px Arial"; x.fillText("a secret", 4, 20)</script>`),
 };
 

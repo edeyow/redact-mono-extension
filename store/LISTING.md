@@ -26,6 +26,7 @@ A red ON badge tells you it's working on this tab. No badge means it isn't.
 WHAT IT CAN'T COVER
 A key that wraps onto a second line. Chrome draws each line on its own, so the rest of the key shows, and sometimes all of it. Widen the window until it fits on one line before you share.
 A name and a value in different styles, like a bold "Password:" in front of a plain password.
+Headings in a few component libraries that force their own font on them.
 Images, videos, PDFs, and text painted on a canvas, like Google Docs. Copy and paste still gives you the real text.
 So look over the page once before you share it. If a key was ever on screen uncovered, replace it.
 
@@ -45,7 +46,7 @@ No network requests, no accounts, no tracking. The fonts are inside the extensio
 
 **Why it needs `activeTab`:** So the popup can show the name of the current site next to its switch.
 
-**Why it needs access to all sites:** The font has to be on every page before a secret shows up on it, and nobody knows in advance which page that is. The content script adds a stylesheet and marks icon fonts. It never collects or sends page content.
+**Why it needs access to all sites:** The font has to be on every page before a secret shows up on it, and nobody knows in advance which page that is. The content script adds a stylesheet, marks icons and code, and notices new web components. It never collects or sends page content.
 
 **Remote code:** No. All scripts and fonts are in the package.
 

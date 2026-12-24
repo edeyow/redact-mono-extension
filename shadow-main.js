@@ -6,8 +6,16 @@
   if (window[GUARD]) return;
   window[GUARD] = true;
 
-  const { dispatchEvent } = EventTarget.prototype; // a component may have one of its own
-  const tell = (host) => dispatchEvent.call(host, new CustomEvent("redact-shadow", { bubbles: true, composed: true }));
+  // Kept from before the page can replace them. A component may even have a dispatchEvent() of its own.
+  const { CustomEvent } = window;
+  const { dispatchEvent } = EventTarget.prototype;
+  const tell = (host) => {
+    try {
+      dispatchEvent.call(host, new CustomEvent("redact-shadow", { bubbles: true, composed: true }));
+    } catch {
+      // What the page asked for has already worked, so it must never fail because of this
+    }
+  };
 
   const { attachShadow } = Element.prototype;
   Element.prototype.attachShadow = function (init) {

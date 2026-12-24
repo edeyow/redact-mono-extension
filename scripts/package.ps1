@@ -28,7 +28,7 @@ foreach ($file in $used | Where-Object { $_ } | Sort-Object -Unique) {
     elseif ($Ship -notcontains ($file -split '/')[0]) { $problems += "$file is used but not on the list of files to ship." }
 }
 Add-Type -AssemblyName System.Drawing
-foreach ($icon in $manifest.icons.PSObject.Properties) {
+foreach ($icon in $manifest.icons.PSObject.Properties | Where-Object { Test-Path "$Root\$($_.Value)" }) {
     $image = [System.Drawing.Image]::FromFile("$Root\$($icon.Value)")
     if ("$($image.Width)x$($image.Height)" -ne "$($icon.Name)x$($icon.Name)") { $problems += "$($icon.Value) is $($image.Width)x$($image.Height)." }
     $image.Dispose()
