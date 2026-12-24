@@ -43,7 +43,8 @@ It changes how text is drawn. Anything that isn't ordinary text on a web page st
 - **Text painted on a canvas:** Google Docs and Sheets, Figma, and the terminal in VS Code for the Web.
 - **Images, videos and PDFs.**
 - **Everything outside the page:** the address bar, autofill suggestions, tab titles, notifications, other apps, DevTools.
-- **Secrets it can't recognize,** like "my password is hunter2" or a random string without a name in front.
+- **Symbols in a password without quotes.** The bar stops at the first space, quote, bracket, comma, semicolon, `|` or `\`, so `password: ab(cd)` shows `(cd)`. In quotes they're covered, unless the password starts with a space, another quote, or punctuation like a dot or a closing bracket.
+- **Secrets it can't recognize,** like "my password is hunter2", `pw: hunter2`, `password = hunter2` with spaces and no quotes, or a random string without a name in front.
 - **Copies.** Copy and paste, View Source and screen readers still get the real text.
 
 So look over the page once before you share it. If a key was ever on screen uncovered, replace it.

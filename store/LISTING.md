@@ -33,7 +33,8 @@ WHAT IT CAN'T COVER
 • Headings in a few component libraries that force their own font on them.
 • Text painted on a canvas, like Google Docs, and images, videos and PDFs.
 • Everything outside the page: the address bar, autofill suggestions, tab titles, notifications and other apps.
-• Secrets it can't recognize, like "my password is hunter2" or a random string without a name in front.
+• The rest of a password after a space, bracket, comma or semicolon, unless the password is in quotes.
+• Secrets it can't recognize, like "my password is hunter2", "pw: hunter2", "password = hunter2" with spaces and no quotes, or a random string without a name in front.
 • Copy and paste, View Source and screen readers still get the real text.
 So look over the page once before you share it. If a key was ever on screen uncovered, replace it.
 
