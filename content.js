@@ -55,7 +55,10 @@
     for (let el = node.nodeType === Node.ELEMENT_NODE ? node : walker.nextNode(); el; el = walker.nextNode()) {
       const root = el instanceof HTMLElement ? shadowOf(el) : null;
       if (!root) continue;
-      if (!root.adoptedStyleSheets.includes(sheet)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+      if (!root.adoptedStyleSheets.includes(sheet)) {
+        root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+        for (const old of root.querySelectorAll("*")) seen.delete(old); // new styles, so check these again
+      }
       watch(root);
       coverShadows(root);
       inspectSoon(...root.children);
